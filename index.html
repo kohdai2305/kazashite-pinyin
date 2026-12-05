@@ -17,29 +17,43 @@
 html,body{margin:0;height:100%;background:#111;color:#fff;font:16px/1.5 -apple-system,"Hiragino Sans","PingFang SC",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 #stage{position:relative;flex:1 1 55%;overflow:hidden;background:#000}
-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#view{position:absolute;inset:0;transform-origin:50% 50%;touch-action:none}
+#view>video,#view>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frz{display:none}#stage.frozen #frz{display:block}#stage.frozen video{visibility:hidden}
+#stage{touch-action:none}
 #guide{position:absolute;left:8%;right:8%;top:22%;height:34%;border-radius:18px;box-shadow:0 0 0 100vmax #0008;pointer-events:none}
 #guide::before,#guide::after{content:"";position:absolute;inset:-3px;border-radius:20px;border:3px solid #fff;-webkit-mask:linear-gradient(#000 0 0) top/100% 28px no-repeat,linear-gradient(#000 0 0) bottom/100% 28px no-repeat;mask:linear-gradient(#000 0 0) top/100% 28px no-repeat,linear-gradient(#000 0 0) bottom/100% 28px no-repeat}
 #guide::after{border-color:var(--red);opacity:0;transition:opacity .2s}
 #guide.busy::after{opacity:1}
-#hint{position:absolute;left:0;right:0;top:calc(22% - 40px);text-align:center;font-size:14px;color:#fffd;text-shadow:0 1px 3px #000}
-.top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;gap:8px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(22% - 40px);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#fff;background:#000b;border-radius:99px;padding:3px 12px}
+.top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:flex-end;gap:8px}
+.ctl{position:absolute;left:0;right:0;bottom:30px;display:flex;align-items:center;justify-content:center;gap:18px}
+#shut{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:var(--red);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 10px #0008}
+#stage.frozen #shut{background:#fff;color:var(--red)}
+.zm{display:flex;gap:4px;background:#000a;border-radius:99px;padding:4px}
+.zm button{min-width:40px;height:36px;border:0;border-radius:99px;background:none;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.zm button.on{background:#fff;color:#111}
+#zlab{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:#000a;color:#fff;border-radius:12px;padding:6px 14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}#zlab.on{opacity:1}
 .pill{background:#000a;border:1px solid #fff4;color:#fff;border-radius:99px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .pill.on{background:var(--red);border-color:var(--red)}
 #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#111}
 #start h1{margin:0;font-size:30px;line-height:1.1}
 #start p{margin:0;color:#ccc;max-width:30em}
 .big{background:var(--red);color:#fff;border:0;border-radius:14px;min-height:52px;padding:0 28px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
-#sheet{flex:0 0 auto;height:45%;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;margin-top:-20px;position:relative;display:flex;flex-direction:column;padding:12px 16px calc(10px + env(safe-area-inset-bottom))}
+#sheet{flex:0 0 auto;height:45%;transition:height .25s;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;margin-top:-20px;position:relative;display:flex;flex-direction:column;padding:12px 16px calc(10px + env(safe-area-inset-bottom))}
 #status{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tools{display:flex;gap:6px;flex:none}.tools button{min-width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+#app.wide #sheet{height:70%}
+#app.wide #guide{top:16%;height:46%}#app.wide #hint,#app.wide .zm{display:none}
+#app.wide .ctl{left:auto;right:12px;bottom:28px}#app.wide #shut{width:54px;height:54px;font-size:12px}#app{--fs:30px}
 #prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0}#prog i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 #out{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0}
 .ln{padding:6px 4px 10px;border-bottom:1px dashed var(--line);cursor:pointer}
 .ln:last-child{border-bottom:0}
-ruby{font-size:30px;font-weight:700;ruby-position:over;margin:0 1px}
-rt{font-size:13px;font-weight:600;color:var(--red);letter-spacing:0;font-family:-apple-system,system-ui,sans-serif}
-.plain{font-size:24px;color:var(--mute)}
-.py{font-size:15px;color:var(--mute);margin-top:2px}
+ruby{font-size:var(--fs);font-weight:700;ruby-position:over;margin:0 1px}
+rt{font-size:max(12px,calc(var(--fs)*.44));font-weight:600;color:var(--red);letter-spacing:0;font-family:-apple-system,system-ui,sans-serif}
+.plain{font-size:calc(var(--fs)*.8);color:var(--mute)}
+.py{font-size:max(14px,calc(var(--fs)*.5));color:var(--mute);margin-top:2px}
 .empty{color:var(--mute);text-align:center;padding:24px 8px;font-size:15px}
 .bar{display:flex;gap:8px;padding-top:8px;flex-wrap:wrap}
 .bar button,.bar a{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:15px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 8px}
@@ -53,25 +67,29 @@ button:focus-visible,a:focus-visible{outline:3px solid #f80;outline-offset:2px}
 <body>
 <div id="app">
   <div id="stage">
-    <video id="v" playsinline muted autoplay></video>
+    <div id="view"><video id="v" playsinline muted autoplay></video><canvas id="frz"></canvas></div>
     <div id="guide"></div>
     <div id="hint">中国語の文字を枠に入れてください</div>
     <div class="top">
-      <button class="pill on" id="pause" aria-pressed="false">⏸ 止める</button>
-      <span>
-        <button class="pill on" id="sim" aria-pressed="true">简体</button>
-        <button class="pill" id="tra" aria-pressed="false">繁體</button>
-      </span>
+      <button class="pill on" id="sim" aria-pressed="true">简体</button>
+      <button class="pill" id="tra" aria-pressed="false">繁體</button>
     </div>
-    <div id="start">
+    <div id="zlab">1.0×</div>
+    <div class="ctl">
+      <div class="zm" role="group" aria-label="拡大">
+        <button data-z="1" class="on">1×</button><button data-z="2">2×</button><button data-z="3">3×</button>
+      </div>
+      <button id="shut" aria-pressed="false">止める</button>
+    </div>
+    <div id="start" style="display:none">
       <h1>かざしてピンイン</h1>
-      <p>カメラを中国語の文字にかざすだけで、漢字の上にピンインが出ます。読み取りはすべてこのiPhoneの中で行います。</p>
-      <button class="big" id="go">カメラをはじめる</button>
       <p id="err" style="color:#ff9b8a"></p>
+      <button class="big" id="go">もう一度カメラを開く</button>
     </div>
   </div>
   <div id="sheet">
-    <div id="status"><span id="st">準備中…</span><span id="conf"></span></div>
+    <div id="status"><span id="st">準備中…</span>
+      <span class="tools"><button id="fsm" aria-label="文字を小さく">A−</button><button id="fsp" aria-label="文字を大きく">A＋</button><button id="wide" aria-label="結果を広げる" aria-pressed="false">⤢</button></span></div>
     <div id="prog"><i></i></div>
     <div id="out"><div class="empty">ここにピンインが出ます。<br>行をタップすると発音します。</div></div>
     <div class="bar">
@@ -90,36 +108,77 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HAN=/[㐀-鿿豈-﫿]/;
 const abs=p=>new URL(p,location.href).href;
-const v=$('#v'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-let worker=null,lang='chi_sim',paused=false,running=false,lines=[],stream=null,loading=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const v=$('#v'),frz=$('#frz'),stage=$('#stage'),view=$('#view');
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+let worker=null,wid=0,lang=store.get('kz.lang','chi_sim')==='chi_tra'?'chi_tra':'chi_sim';
+let frozen=false,dirty=false,lines=[],stream=null;
+let Z=1,TX=0,TY=0; // 拡大率と移動量（画面上のpx）
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1500)}
 function st(t){$('#st').textContent=t}
 function prog(p){$('#prog i').style.width=Math.round(p*100)+'%'}
 
+/* ---------- 文字認識エンジン ---------- */
 async function loadWorker(l){
+  const my=++wid;
   st('文字認識を読み込み中…（初回のみ少し時間がかかります）');prog(0);
-  if(worker){try{await worker.terminate()}catch{}worker=null}
+  const old=worker;worker=null;if(old)old.terminate().catch(()=>{});
   const w=await Tesseract.createWorker(l,1,{
     workerPath:abs('vendor/worker.min.js'),corePath:abs('vendor/core'),langPath:abs('vendor/lang'),
     workerBlobURL:false,gzip:true,
-    logger:m=>{if(typeof m.progress==='number'&&/load|initializ/.test(m.status||''))prog(m.progress)}
+    logger:m=>{if(my===wid&&typeof m.progress==='number'&&/load|initializ/.test(m.status||''))prog(m.progress)}
   });
   await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'0'});
-  worker=w;prog(1);st(paused?'止めています':'読み取り中…');
+  if(my!==wid){w.terminate().catch(()=>{});return}
+  worker=w;prog(1);dirty=true;status();
 }
+function status(){st(frozen?'停止中：拡大・移動すると読み直します':'読み取り中…')}
 
+/* ---------- 拡大・移動 ---------- */
+function clampT(){
+  const r=stage.getBoundingClientRect(),mx=r.width*(Z-1)/2,my=r.height*(Z-1)/2;
+  TX=Math.max(-mx,Math.min(mx,TX));TY=Math.max(-my,Math.min(my,TY));
+}
+function applyZ(show){
+  Z=Math.max(1,Math.min(5,Z));clampT();
+  view.style.transform=`translate(${TX}px,${TY}px) scale(${Z})`;
+  document.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.z-Z)<.05));
+  if(show){const l=$('#zlab');l.textContent=Z.toFixed(1)+'×';l.classList.add('on');clearTimeout(applyZ.t);applyZ.t=setTimeout(()=>l.classList.remove('on'),700)}
+  dirty=true;
+}
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{Z=+b.dataset.z;if(Z===1){TX=TY=0}applyZ(true)});
+const pts=new Map();let g0=null;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});g0=null});
+stage.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return;
+  const prev=pts.get(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size>=2){
+    const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(!g0)g0={d,z:Z};else{Z=g0.z*d/g0.d;applyZ(true)}
+  }else if(Z>1){TX+=e.clientX-prev.x;TY+=e.clientY-prev.y;applyZ(false)}
+});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)g0=null};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+
+/* ---------- 枠の中を切り出す ---------- */
 function grab(){
-  const vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return null;
-  const g=$('#guide').getBoundingClientRect(),s=$('#stage').getBoundingClientRect();
+  const src=frozen?frz:v,vw=frozen?frz.width:v.videoWidth,vh=frozen?frz.height:v.videoHeight;if(!vw||!vh)return null;
+  const g=$('#guide').getBoundingClientRect(),s=stage.getBoundingClientRect();
+  const cxs=s.width/2,cys=s.height/2;
+  // 画面上の点 → 拡大前の点
+  const un=(px,py)=>[cxs+(px-cxs-TX)/Z,cys+(py-cys-TY)/Z];
+  const [ax,ay]=un(g.left-s.left,g.top-s.top),[bx,by]=un(g.right-s.left,g.bottom-s.top);
   // object-fit:cover の変換
   const k=Math.max(s.width/vw,s.height/vh),ox=(s.width-vw*k)/2,oy=(s.height-vh*k)/2;
-  const x=Math.max(0,(g.left-s.left-ox)/k),y=Math.max(0,(g.top-s.top-oy)/k);
-  const w=Math.min(vw-x,g.width/k),h=Math.min(vh-y,g.height/k);
-  const sc=Math.min(1.5,1000/w);
+  const x=Math.max(0,(ax-ox)/k),y=Math.max(0,(ay-oy)/k);
+  const w=Math.min(vw-x,(bx-ax)/k),h=Math.min(vh-y,(by-ay)/k);
+  if(w<8||h<8)return null;
+  const sc=Math.min(3,1000/w);
   cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);
   cx.filter='grayscale(1) contrast(1.4)';
-  cx.drawImage(v,x,y,w,h,0,0,cv.width,cv.height);
+  cx.drawImage(src,x,y,w,h,0,0,cv.width,cv.height);
   return cv;
 }
 
@@ -127,79 +186,98 @@ function clean(t){
   return t.split('\n').map(l=>l.replace(/\s+/g,' ').replace(/(?<=[㐀-鿿])\s+(?=[㐀-鿿，。、！？：；（）])/g,'').replace(/(?<=[，。、！？：；（）])\s+(?=[㐀-鿿])/g,'').trim())
     .filter(l=>{const h=[...l].filter(c=>HAN.test(c)).length;return h>=1&&h/[...l.replace(/\s/g,'')].length>=0.5});
 }
-
 function render(){
-  if(!lines.length){$('#out').innerHTML='<div class="empty">文字が見つかりません。<br>もう少し近づけるか、明るい場所でかざしてください。</div>';return}
+  if(!lines.length){$('#out').innerHTML='<div class="empty">文字が見つかりません。<br>枠いっぱいに文字が入るように、近づけるか拡大してください。</div>';return}
   $('#out').innerHTML=lines.map((l,i)=>{
-    const segs=pinyinPro.pinyin(l,{type:'all'});
-    const body=segs.map(s=>s.isZh?`<ruby>${esc(s.origin)}<rt>${esc(s.pinyin)}</rt></ruby>`:`<span class="plain">${esc(s.origin)}</span>`).join('');
+    const body=pinyinPro.pinyin(l,{type:'all'}).map(s=>s.isZh?`<ruby>${esc(s.origin)}<rt>${esc(s.pinyin)}</rt></ruby>`:`<span class="plain">${esc(s.origin)}</span>`).join('');
     return `<div class="ln" data-i="${i}" role="button" tabindex="0">${body}<div class="py">${esc(pinyinPro.pinyin(l))}</div></div>`;
   }).join('');
 }
 
 async function loop(){
-  if(running)return;running=true;
   while(true){
-    if(paused||!worker||document.hidden){await new Promise(r=>setTimeout(r,300));continue}
-    const c=grab();if(!c){await new Promise(r=>setTimeout(r,300));continue}
+    if(!worker||document.hidden||(frozen&&!dirty)){await sleep(250);continue}
+    if(frozen)await sleep(350); // 指を動かし終わるのを少し待つ
+    dirty=false;
+    const c=grab();if(!c){await sleep(300);continue}
     $('#guide').classList.add('busy');
     try{
       const {data}=await worker.recognize(c,{},{text:true,blocks:true});
       const raw=[];
       for(const bl of data.blocks||[])for(const pa of bl.paragraphs||[])for(const li of pa.lines||[])if(li.confidence>=40)raw.push(li.text);
-      const ls=clean(raw.length?raw.join('\n'):'');
-      if(!paused&&ls.length){lines=ls;render();$('#conf').textContent='確度 '+Math.round(data.confidence)+'%'}
-      else if(!paused&&!lines.length)render();
+      const ls=clean(raw.join('\n'));
+      if(ls.length){lines=ls;render();$('#conf').textContent='確度 '+Math.round(data.confidence)+'%'}
+      else if(!lines.length||frozen)render();
     }catch(e){console.warn(e)}
     $('#guide').classList.remove('busy');
-    await new Promise(r=>setTimeout(r,250));
+    if(!frozen)await sleep(250);
   }
 }
 
-$('#go').onclick=async()=>{
+/* ---------- カメラ ---------- */
+async function openCam(){
   $('#err').textContent='';
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
     v.srcObject=stream;await v.play().catch(()=>{});
     $('#start').style.display='none';
-    if(!worker)await (loading||(loading=loadWorker(lang)));
-    loop();
   }catch(e){
-    $('#err').textContent=e&&e.name==='NotAllowedError'?'カメラが許可されていません。設定 → Safari → カメラ を「許可」にしてください。':'カメラを開けませんでした（'+(e&&e.name||'エラー')+'）。';
+    $('#start').style.display='flex';
+    $('#err').textContent=e&&e.name==='NotAllowedError'?'カメラが許可されていません。設定 → Safari → カメラ を「許可」にしてから、下のボタンを押してください。':'カメラを開けませんでした（'+(e&&e.name||'エラー')+'）。';
   }
-};
-$('#pause').onclick=()=>{
-  paused=!paused;
-  $('#pause').textContent=paused?'▶ 再開':'⏸ 止める';$('#pause').setAttribute('aria-pressed',paused);
-  $('#pause').classList.toggle('on',!paused);
-  paused?v.pause():v.play().catch(()=>{});
-  st(paused?'止めています（結果を読めます）':'読み取り中…');
-};
-async function setLang(l){
-  if(l===lang)return;lang=l;
-  $('#sim').classList.toggle('on',l==='chi_sim');$('#tra').classList.toggle('on',l==='chi_tra');
-  $('#sim').setAttribute('aria-pressed',l==='chi_sim');$('#tra').setAttribute('aria-pressed',l==='chi_tra');
-  try{localStorage.setItem('kz.lang',l)}catch{}
-  const w=worker;worker=null;loading=loadWorker(l);await loading;
 }
+$('#go').onclick=openCam;
+
+/* ---------- 止める / 再開 ---------- */
+function setFrozen(f){
+  if(f){
+    if(!v.videoWidth){toast('カメラの準備中です');return}
+    frz.width=v.videoWidth;frz.height=v.videoHeight;frz.getContext('2d').drawImage(v,0,0);
+    frozen=true;dirty=true;
+  }else{frozen=false;v.play().catch(()=>{})}
+  stage.classList.toggle('frozen',frozen);
+  $('#shut').textContent=frozen?'再開':'止める';$('#shut').setAttribute('aria-pressed',frozen);
+  $('#hint').textContent=frozen?'拡大・移動して、読みたい字を枠に入れてください':'中国語の文字を枠に入れてください';
+  status();
+}
+$('#shut').onclick=()=>setFrozen(!frozen);
+
+/* ---------- 簡体字 / 繁体字（前回の設定を引き継ぐ） ---------- */
+function showLang(){
+  $('#sim').classList.toggle('on',lang==='chi_sim');$('#tra').classList.toggle('on',lang==='chi_tra');
+  $('#sim').setAttribute('aria-pressed',lang==='chi_sim');$('#tra').setAttribute('aria-pressed',lang==='chi_tra');
+}
+function setLang(l){if(l===lang)return;lang=l;store.set('kz.lang',l);showLang();loadWorker(l).catch(()=>st('文字認識を読み込めませんでした'))}
 $('#sim').onclick=()=>setLang('chi_sim');
 $('#tra').onclick=()=>setLang('chi_tra');
 
+/* ---------- 文字の大きさ・結果を広げる ---------- */
+let fs=+store.get('kz.fs','30')||30;
+function applyFs(){fs=Math.max(20,Math.min(56,fs));$('#app').style.setProperty('--fs',fs+'px');store.set('kz.fs',String(fs))}
+$('#fsm').onclick=()=>{fs-=4;applyFs()};$('#fsp').onclick=()=>{fs+=4;applyFs()};
+$('#wide').onclick=()=>{const w=$('#app').classList.toggle('wide');$('#wide').setAttribute('aria-pressed',w);store.set('kz.wide',w?'1':'0');setTimeout(()=>{dirty=true},300)};
+if(store.get('kz.wide','0')==='1'){$('#app').classList.add('wide');$('#wide').setAttribute('aria-pressed','true')}
+
+/* ---------- 発音・コピー ---------- */
 function speak(t){
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang==='chi_tra'?'zh-TW':'zh-CN';u.rate=.85;speechSynthesis.speak(u)}catch{toast('発音を再生できません')}
 }
 $('#out').addEventListener('click',e=>{const d=e.target.closest('.ln');if(d)speak(lines[+d.dataset.i]||'')});
 $('#out').addEventListener('keydown',e=>{if(e.key==='Enter'){const d=e.target.closest('.ln');if(d)speak(lines[+d.dataset.i]||'')}});
 async function copyText(){
-  if(!lines.length){toast('まだ文字がありません');return false}
-  try{await navigator.clipboard.writeText(lines.join('\n'));toast('コピーしました');return true}catch{toast('コピーできませんでした');return false}
+  if(!lines.length){toast('まだ文字がありません');return}
+  try{await navigator.clipboard.writeText(lines.join('\n'));toast('コピーしました')}catch{toast('コピーできませんでした')}
 }
 $('#copy').onclick=copyText;
 $('#kotoba').addEventListener('click',()=>{if(lines.length)copyText()});
 
-try{const l=localStorage.getItem('kz.lang');if(l==='chi_tra'){lang=l;$('#tra').classList.add('on');$('#sim').classList.remove('on')}}catch{}
-st('「カメラをはじめる」を押してください');
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&!paused)v.play().catch(()=>{})});
+/* ---------- 起動：すぐにカメラと文字認識を始める ---------- */
+showLang();applyFs();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&!frozen)v.play().catch(()=>{})});
+window.addEventListener('resize',()=>{applyZ(false)});
+openCam();
+loadWorker(lang).catch(()=>st('文字認識を読み込めませんでした。電波のよい場所で開き直してください'));
+loop();
 }
 </script>
 </body>
