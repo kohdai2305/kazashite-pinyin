@@ -5,124 +5,316 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="かざしてピンイン">
-<meta name="theme-color" content="#111">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="クロード翻訳">
+<meta name="theme-color" content="#d97757">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>かざしてピンイン</title>
+<link rel="icon" href="icon-192.png">
+<title>クロード翻訳</title>
 <style>
-:root{--red:#d23a26;--paper:#fffaf4;--ink:#1d1a17;--mute:#7a7066;--line:#e8ddd0}
+:root{color-scheme:light dark;--red:#d97757;--redk:light-dark(#b5512f,#f0a080);--bg:light-dark(#faf9f5,#1f1e1d);--card:light-dark(#fff,#2a2826);--ink:light-dark(#1f1e1d,#f2efe8);--mute:light-dark(#6f6a62,#a8a297);--line:light-dark(#e6e1d6,#3b3835);--fs:30px}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:#111;color:#fff;font:16px/1.5 -apple-system,"Hiragino Sans","PingFang SC",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
-#app{position:fixed;inset:0;display:flex;flex-direction:column}
-#stage{position:relative;flex:1 1 55%;overflow:hidden;background:#000}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Hiragino Sans","PingFang SC",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#root{position:fixed;inset:0;display:flex;flex-direction:column}
+main{flex:1;position:relative;overflow:hidden}
+section.tab{position:absolute;inset:0;display:none;flex-direction:column}
+section.tab.on{display:flex}
+.page{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 14px) 16px 24px}
+.page>*{max-width:760px;margin-left:auto;margin-right:auto}
+h1{font-size:24px;line-height:1.2;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h1 img{width:30px;height:30px;border-radius:8px}
+h2{font-size:17px;margin:20px 0 8px}
+nav{flex:none;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;color:var(--mute);min-height:52px}
+nav button b{font-size:20px;line-height:1.1;font-weight:400}
+nav button.on{color:var(--redk);font-weight:700}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.btn.sm{min-height:34px;padding:0 10px;font-size:13px;border-radius:9px}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.grow{flex:1}
+.mute{color:var(--mute)}.small{font-size:13px}
+textarea,input[type=text],input[type=password],select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:17px}
+textarea{min-height:96px;resize:vertical}
+select{width:auto;max-width:100%;font-size:15px;padding:8px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);padding:6px 12px;font-size:14px}
+.seg button.on{background:var(--red);color:#fff;font-weight:700}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+
+/* ---------- カメラ ---------- */
+#cam{background:#111;color:#fff}
+#stage{position:relative;flex:1 1 55%;overflow:hidden;background:#000;touch-action:none}
 #view{position:absolute;inset:0;transform-origin:50% 50%;touch-action:none}
 #view>video,#view>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #frz{display:none}#stage.frozen #frz{display:block}#stage.frozen video{visibility:hidden}
-#stage{touch-action:none}
 #guide{position:absolute;left:8%;right:8%;top:22%;height:34%;border-radius:18px;box-shadow:0 0 0 100vmax #0008;pointer-events:none}
 #guide::before,#guide::after{content:"";position:absolute;inset:-3px;border-radius:20px;border:3px solid #fff;-webkit-mask:linear-gradient(#000 0 0) top/100% 28px no-repeat,linear-gradient(#000 0 0) bottom/100% 28px no-repeat;mask:linear-gradient(#000 0 0) top/100% 28px no-repeat,linear-gradient(#000 0 0) bottom/100% 28px no-repeat}
 #guide::after{border-color:var(--red);opacity:0;transition:opacity .2s}
 #guide.busy::after{opacity:1}
-#hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(22% - 40px);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#fff;background:#000b;border-radius:99px;padding:3px 12px}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(22% - 40px);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;background:#000b;border-radius:99px;padding:3px 12px}
 .top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:flex-end;gap:8px}
 .ctl{position:absolute;left:0;right:0;bottom:30px;display:flex;align-items:center;justify-content:center;gap:18px}
-#shut{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:var(--red);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 2px 10px #0008}
-#stage.frozen #shut{background:#fff;color:var(--red)}
+#shut{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:var(--red);color:#fff;font-size:13px;font-weight:700;box-shadow:0 2px 10px #0008}
+#stage.frozen #shut{background:#fff;color:#b5512f}
 .zm{display:flex;gap:4px;background:#000a;border-radius:99px;padding:4px}
-.zm button{min-width:40px;height:36px;border:0;border-radius:99px;background:none;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.zm button{min-width:40px;height:36px;border:0;border-radius:99px;background:none;color:#fff;font-size:14px;font-weight:700}
 .zm button.on{background:#fff;color:#111}
-#zlab{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:#000a;color:#fff;border-radius:12px;padding:6px 14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}#zlab.on{opacity:1}
-.pill{background:#000a;border:1px solid #fff4;color:#fff;border-radius:99px;min-height:40px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#zlab{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);background:#000a;border-radius:12px;padding:6px 14px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}#zlab.on{opacity:1}
+.pill{background:#000a;border:1px solid #fff4;color:#fff;border-radius:99px;min-height:40px;padding:0 14px;font-size:14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .pill.on{background:var(--red);border-color:var(--red)}
 #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#111}
-#start h1{margin:0;font-size:30px;line-height:1.1}
-#start p{margin:0;color:#ccc;max-width:30em}
-.big{background:var(--red);color:#fff;border:0;border-radius:14px;min-height:52px;padding:0 28px;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
-#sheet{flex:0 0 auto;height:45%;transition:height .25s;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;margin-top:-20px;position:relative;display:flex;flex-direction:column;padding:12px 16px calc(10px + env(safe-area-inset-bottom))}
+#start p{margin:0;color:#ff9b8a;max-width:30em}
+#sheet{flex:0 0 auto;height:45%;transition:height .25s;background:var(--bg);color:var(--ink);border-radius:20px 20px 0 0;margin-top:-20px;position:relative;display:flex;flex-direction:column;padding:12px 16px 10px}
 #status{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center}
-.tools{display:flex;gap:6px;flex:none}.tools button{min-width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-#app.wide #sheet{height:70%}
-#app.wide #guide{top:16%;height:46%}#app.wide #hint,#app.wide .zm{display:none}
-#app.wide .ctl{left:auto;right:12px;bottom:28px}#app.wide #shut{width:54px;height:54px;font-size:12px}#app{--fs:30px}
+.tools{display:flex;gap:6px;flex:none}.tools button{min-width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:700}
+#cam.wide #sheet{height:70%}
+#cam.wide #guide{top:16%;height:46%}#cam.wide #hint,#cam.wide .zm{display:none}
+#cam.wide .ctl{left:auto;right:12px;bottom:28px}#cam.wide #shut{width:54px;height:54px;font-size:12px}
 #prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0}#prog i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
 #out{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0}
-.ln{padding:6px 4px 10px;border-bottom:1px dashed var(--line);cursor:pointer}
+.ln{display:flex;gap:6px;align-items:flex-start;padding:6px 2px 10px;border-bottom:1px dashed var(--line)}
 .ln:last-child{border-bottom:0}
-ruby{font-size:var(--fs);font-weight:700;ruby-position:over;margin:0 1px}
-rt{font-size:max(12px,calc(var(--fs)*.44));font-weight:600;color:var(--red);letter-spacing:0;font-family:-apple-system,system-ui,sans-serif}
+.ln .lt{flex:1;cursor:pointer}
+.ln .say{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:16px}
+#out ruby{font-size:var(--fs);font-weight:700}
+#out rt{font-size:max(12px,calc(var(--fs)*.44))}
 .plain{font-size:calc(var(--fs)*.8);color:var(--mute)}
 .py{font-size:max(14px,calc(var(--fs)*.5));color:var(--mute);margin-top:2px}
 .empty{color:var(--mute);text-align:center;padding:24px 8px;font-size:15px}
-.bar{display:flex;gap:8px;padding-top:8px;flex-wrap:wrap}
-.bar button,.bar a{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:15px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;white-space:nowrap;padding:0 8px}
-.bar .pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
-button:focus-visible,a:focus-visible{outline:3px solid #f80;outline-offset:2px}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translateX(-50%);background:#000c;color:#fff;padding:8px 16px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
-.toast.on{opacity:1}
-@media (prefers-reduced-motion:reduce){#guide::after,#prog i{transition:none}}
+.bar{display:flex;gap:8px;padding-top:8px}
+.bar .btn{flex:1}
+
+/* ---------- 共通：ルビ ---------- */
+ruby{ruby-position:over;margin:0 1px}
+rt{font-weight:600;color:var(--redk);letter-spacing:0;font-family:-apple-system,system-ui,sans-serif}
+.nopy rt{visibility:hidden}
+
+/* ---------- 翻訳 ---------- */
+.zh{font-size:26px;line-height:2.1;font-weight:600}
+.zh rt{font-size:13px}
+.trj{font-size:19px;font-weight:600}
+.note{font-size:14px;color:var(--mute);margin-top:6px}
+.lab{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.04em;margin-bottom:2px}
+.wc{border-top:1px solid var(--line);padding:12px 0}
+.wc:first-of-type{border-top:0}
+.wh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wh .w{font-size:24px;font-weight:700}
+.wh .w rt{font-size:12px}
+.pos{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--mute)}
+.wh .sp{flex:1}
+.ico{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:16px;display:inline-grid;place-items:center}
+.ico.on{background:var(--red);border-color:var(--red);color:#fff}
+.ex{font-size:15px;margin-top:4px}.ex .mute{font-size:14px}
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.rg>div{background:light-dark(#f5f1ea,#33302c);border-radius:10px;padding:8px 10px;font-size:14px}
+.rg b{display:block;font-size:12px;color:var(--redk)}
+.diff{font-size:14px;margin-top:6px}
+.busy{display:flex;align-items:center;gap:10px;color:var(--mute)}
+.spin{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--red);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{color:light-dark(#b3261e,#ff9b8a)}
+
+/* ---------- 単語帳・テスト ---------- */
+details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
+.wl{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.wl .w{font-size:21px;font-weight:700}
+.wl .m{flex:1;font-size:14px}
+.wl .due{font-size:11px;color:var(--mute);white-space:nowrap}
+.fc{text-align:center;padding:28px 16px}
+.fc .q{font-size:44px;font-weight:700;line-height:1.4}
+.fc .q.ja{font-size:24px}
+.fc .ans{text-align:left;margin-top:16px}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.grade .btn{padding:0 6px;white-space:nowrap}
+
+@media (prefers-reduced-motion:reduce){#guide::after,#prog i,.toast,#sheet{transition:none}.spin{animation:none}}
 </style>
 </head>
 <body>
-<div id="app">
-  <div id="stage">
-    <div id="view"><video id="v" playsinline muted autoplay></video><canvas id="frz"></canvas></div>
-    <div id="guide"></div>
-    <div id="hint">中国語の文字を枠に入れてください</div>
-    <div class="top">
-      <button class="pill on" id="sim" aria-pressed="true">简体</button>
-      <button class="pill" id="tra" aria-pressed="false">繁體</button>
-    </div>
-    <div id="zlab">1.0×</div>
-    <div class="ctl">
-      <div class="zm" role="group" aria-label="拡大">
-        <button data-z="1" class="on">1×</button><button data-z="2">2×</button><button data-z="3">3×</button>
+<div id="root">
+<main>
+  <!-- ===== カメラ ===== -->
+  <section class="tab" id="cam" aria-label="カメラ">
+    <div id="stage">
+      <div id="view"><video id="v" playsinline muted autoplay></video><canvas id="frz"></canvas></div>
+      <div id="guide"></div>
+      <div id="hint">中国語の文字を枠に入れてください</div>
+      <div class="top">
+        <button class="pill" data-l="s" aria-pressed="false">简体</button>
+        <button class="pill" data-l="t" aria-pressed="false">繁體</button>
       </div>
-      <button id="shut" aria-pressed="false">止める</button>
+      <div id="zlab">1.0×</div>
+      <div class="ctl">
+        <div class="zm" role="group" aria-label="拡大">
+          <button data-z="1" class="on">1×</button><button data-z="2">2×</button><button data-z="3">3×</button>
+        </div>
+        <button id="shut" aria-pressed="false">止める</button>
+      </div>
+      <div id="start" style="display:none">
+        <p id="err"></p>
+        <button class="btn pri" id="go">もう一度カメラを開く</button>
+      </div>
     </div>
-    <div id="start" style="display:none">
-      <h1>かざしてピンイン</h1>
-      <p id="err" style="color:#ff9b8a"></p>
-      <button class="big" id="go">もう一度カメラを開く</button>
+    <div id="sheet">
+      <div id="status"><span id="st">準備中…</span>
+        <span class="tools"><button id="fsm" aria-label="文字を小さく">A−</button><button id="fsp" aria-label="文字を大きく">A＋</button><button id="wide" aria-label="結果を広げる" aria-pressed="false">⤢</button></span></div>
+      <div id="prog"><i></i></div>
+      <div id="out"><div class="empty">ここにピンインが出ます。<br>行をタップすると、その文を翻訳・解説します。</div></div>
+      <div class="bar">
+        <button class="btn" id="copy">コピー</button>
+        <button class="btn pri" id="trAll">全部を翻訳・解説</button>
+      </div>
     </div>
-  </div>
-  <div id="sheet">
-    <div id="status"><span id="st">準備中…</span>
-      <span class="tools"><button id="fsm" aria-label="文字を小さく">A−</button><button id="fsp" aria-label="文字を大きく">A＋</button><button id="wide" aria-label="結果を広げる" aria-pressed="false">⤢</button></span></div>
-    <div id="prog"><i></i></div>
-    <div id="out"><div class="empty">ここにピンインが出ます。行をタップすると発音します。<br>意味や単語の解説は「クロード翻訳で解説」へ。</div></div>
-    <div class="bar">
-      <button id="copy">コピー</button>
-      <a id="kotoba" class="pri" href="https://claude.ai/artifact/8ZTPYYENn7ktc1HX3KUM9T" target="_blank" rel="noopener">クロード翻訳で解説</a>
+  </section>
+
+  <!-- ===== 翻訳 ===== -->
+  <section class="tab" id="tr" aria-label="翻訳">
+    <div class="page">
+      <h1><img src="icon-192.png" alt="">クロード翻訳</h1>
+      <div class="row" style="margin-bottom:8px">
+        <select id="dir" aria-label="訳す先">
+          <option value="auto">自動（中国語→日本語／他→中国語）</option>
+          <option value="ja">日本語へ</option>
+          <option value="zh">中国語へ</option>
+          <option value="en">英語へ</option>
+        </select>
+        <span class="seg" role="group" aria-label="中国語の字体"><button data-l="s">简体</button><button data-l="t">繁體</button></span>
+      </div>
+      <textarea id="src" placeholder="訳したい文を入力、または貼り付け" aria-label="翻訳する文"></textarea>
+      <div class="row" style="margin-top:8px">
+        <label class="btn" for="pic">📷 写真から</label>
+        <input id="pic" type="file" accept="image/*" capture="environment" hidden>
+        <button class="btn" id="paste">貼り付け</button>
+        <span class="grow"></span>
+        <button class="btn pri" id="go2">翻訳・解説</button>
+      </div>
+      <div id="res"></div>
     </div>
-  </div>
+  </section>
+
+  <!-- ===== 単語帳 ===== -->
+  <section class="tab" id="bk" aria-label="単語帳">
+    <div class="page">
+      <h1>単語帳</h1>
+      <input type="text" id="q" placeholder="さがす（漢字・ピンイン・意味）" aria-label="単語をさがす">
+      <p class="small mute" id="bkn"></p>
+      <div id="bkl"></div>
+    </div>
+  </section>
+
+  <!-- ===== テスト ===== -->
+  <section class="tab" id="ts" aria-label="テスト">
+    <div class="page">
+      <h1>テスト</h1>
+      <div class="row" style="justify-content:space-between">
+        <span class="seg" role="group" aria-label="出題の向き"><button data-m="zh">中→日</button><button data-m="ja">日→中</button></span>
+        <span class="small mute" id="tsn"></span>
+      </div>
+      <div id="tsb"></div>
+    </div>
+  </section>
+
+  <!-- ===== 設定 ===== -->
+  <section class="tab" id="cf" aria-label="設定">
+    <div class="page">
+      <h1>設定</h1>
+      <div class="card">
+        <h2 style="margin-top:0">Claude の API キー</h2>
+        <p class="small mute" style="margin-top:0">翻訳・解説・写真の読み取りに使います。キーはこの端末の中だけに保存され、Anthropic（api.anthropic.com）以外には送られません。カメラのピンイン表示はキーなしで使えます。</p>
+        <input type="password" id="key" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="API キー">
+        <div class="row" style="margin-top:8px">
+          <button class="btn pri" id="keySave">保存して接続テスト</button>
+          <button class="btn" id="keyDel">キーを消す</button>
+        </div>
+        <p class="small" id="keyMsg"></p>
+        <h2>使うモデル</h2>
+        <select id="model" aria-label="使うモデル">
+          <option value="claude-opus-5-5">Claude Opus 5.5（いちばん正確）</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5（中くらい）</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5（速くて安い）</option>
+        </select>
+        <p class="small mute">料金は使った分だけ、Anthropic のアカウントに請求されます。</p>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0">単語帳のバックアップ</h2>
+        <div class="row">
+          <button class="btn" id="exp">書き出す</button>
+          <label class="btn" for="imp">読み込む</label><input type="file" id="imp" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0">キーの作り方</h2>
+        <ol class="small" style="padding-left:1.2em;margin:0">
+          <li>Safari で <b>console.anthropic.com</b> を開いてログイン（claude.ai とは別のアカウントです）</li>
+          <li>Billing でクレジットを少し購入（例：5ドル）</li>
+          <li>API Keys → Create Key で作ったキーをコピー</li>
+          <li>上の欄に貼り付けて「保存して接続テスト」</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+<nav aria-label="切り替え">
+  <button data-t="cam"><b>📷</b>カメラ</button>
+  <button data-t="tr"><b>文</b>翻訳</button>
+  <button data-t="bk"><b>★</b>単語帳</button>
+  <button data-t="ts"><b>✓</b>テスト</button>
+  <button data-t="cf"><b>⚙</b>設定</button>
+</nav>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/pinyin-pro.js"></script>
+<script src="vendor/anthropic.js"></script>
 <script>
 {
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const HAN=/[㐀-鿿豈-﫿]/;
+const HAN=/[㐀-鿿豈-﫿]/;
 const abs=p=>new URL(p,location.href).href;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
+
+/* ===================== 字体（简/繁）：全画面共通・前回を引き継ぐ ===================== */
+let script=store.get('kz.lang','chi_sim')==='chi_tra'?'t':'s';
+let lines=[];
+function showScript(){$$('[data-l]').forEach(b=>{const on=b.dataset.l===script;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+$$('[data-l]').forEach(b=>b.onclick=()=>{if(script===b.dataset.l)return;script=b.dataset.l;store.set('kz.lang',script==='t'?'chi_tra':'chi_sim');showScript();if(lines.length)render()});
+function speak(t){
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=script==='t'?'zh-TW':'zh-CN';u.rate=.85;speechSynthesis.speak(u)}catch{toast('発音を再生できません')}
+}
+
+/* ===================== タブ ===================== */
+let tab='';
+function show(t){
+  if(t===tab)return;tab=t;store.set('kt.tab',t);
+  $$('section.tab').forEach(s=>s.classList.toggle('on',s.id===t));
+  $$('nav button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  if(t==='cam')camOn();else camOff();
+  if(t==='bk')drawBook();
+  if(t==='ts')nextCard();
+}
+$$('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+
+/* ===================== カメラ（端末内の文字認識・リアルタイム） ===================== */
 const v=$('#v'),frz=$('#frz'),stage=$('#stage'),view=$('#view');
 const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-let worker=null,wid=0,lang=store.get('kz.lang','chi_sim')==='chi_tra'?'chi_tra':'chi_sim';
-let frozen=false,dirty=false,lines=[],stream=null;
-let Z=1,TX=0,TY=0; // 拡大率と移動量（画面上のpx）
-
-function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1500)}
+let worker=null,frozen=false,dirty=false,stream=null,engineStarted=false;
+let Z=1,TX=0,TY=0;
 function st(t){$('#st').textContent=t}
 function prog(p){$('#prog i').style.width=Math.round(p*100)+'%'}
-
-/* ---------- 文字認識エンジン（PaddleOCR・端末内で動作） ---------- */
 const P='vendor/paddle/';
 const FILES=[['gocr.js',10.6e6],['ort-wasm-simd-threaded.wasm',14.8e6],['ch_PP-OCRv4_det_infer.onnx',4.7e6],['ch_PP-OCRv4_rec_infer.onnx',10.8e6],['ppocr_keys_v1.txt',3e4]];
-let ocr=null,t2s=s=>s;
+let t2s=s=>s;
 async function prefetch(){
   const total=FILES.reduce((a,f)=>a+f[1],0);let got=0;
   for(const [f] of FILES){
@@ -140,46 +332,37 @@ async function loadEngine(){
   const {Ocr,ort,t2s:conv}=window.GOcr;t2s=conv;
   ort.env.wasm.wasmPaths=abs(P);ort.env.wasm.numThreads=1;
   st('文字認識を起動中…');
-  ocr=await Ocr.create({models:{detectionPath:abs(P+'ch_PP-OCRv4_det_infer.onnx'),recognitionPath:abs(P+'ch_PP-OCRv4_rec_infer.onnx'),dictionaryPath:abs(P+'ppocr_keys_v1.txt')}});
-  worker=ocr;prog(1);dirty=true;status();
+  worker=await Ocr.create({models:{detectionPath:abs(P+'ch_PP-OCRv4_det_infer.onnx'),recognitionPath:abs(P+'ch_PP-OCRv4_rec_infer.onnx'),dictionaryPath:abs(P+'ppocr_keys_v1.txt')}});
+  prog(1);dirty=true;status();
 }
 function status(){st(frozen?'停止中：拡大・移動すると読み直します':'読み取り中…')}
 
-/* ---------- 拡大・移動 ---------- */
-function clampT(){
-  const r=stage.getBoundingClientRect(),mx=r.width*(Z-1)/2,my=r.height*(Z-1)/2;
-  TX=Math.max(-mx,Math.min(mx,TX));TY=Math.max(-my,Math.min(my,TY));
-}
-function applyZ(show){
+function clampT(){const r=stage.getBoundingClientRect(),mx=r.width*(Z-1)/2,my=r.height*(Z-1)/2;TX=Math.max(-mx,Math.min(mx,TX));TY=Math.max(-my,Math.min(my,TY))}
+function applyZ(showLab){
   Z=Math.max(1,Math.min(5,Z));clampT();
   view.style.transform=`translate(${TX}px,${TY}px) scale(${Z})`;
-  document.querySelectorAll('[data-z]').forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.z-Z)<.05));
-  if(show){const l=$('#zlab');l.textContent=Z.toFixed(1)+'×';l.classList.add('on');clearTimeout(applyZ.t);applyZ.t=setTimeout(()=>l.classList.remove('on'),700)}
+  $$('[data-z]').forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.z-Z)<.05));
+  if(showLab){const l=$('#zlab');l.textContent=Z.toFixed(1)+'×';l.classList.add('on');clearTimeout(applyZ.t);applyZ.t=setTimeout(()=>l.classList.remove('on'),700)}
   dirty=true;
 }
-document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{Z=+b.dataset.z;if(Z===1){TX=TY=0}applyZ(true)});
+$$('[data-z]').forEach(b=>b.onclick=()=>{Z=+b.dataset.z;if(Z===1){TX=TY=0}applyZ(true)});
 const pts=new Map();let g0=null;
 stage.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});g0=null});
 stage.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return;
   const prev=pts.get(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pts.size>=2){
-    const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
-    if(!g0)g0={d,z:Z};else{Z=g0.z*d/g0.d;applyZ(true)}
-  }else if(Z>1){TX+=e.clientX-prev.x;TY+=e.clientY-prev.y;applyZ(false)}
+  if(pts.size>=2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(!g0)g0={d,z:Z};else{Z=g0.z*d/g0.d;applyZ(true)}}
+  else if(Z>1){TX+=e.clientX-prev.x;TY+=e.clientY-prev.y;applyZ(false)}
 });
 const up=e=>{pts.delete(e.pointerId);if(pts.size<2)g0=null};
 stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
 
-/* ---------- 枠の中を切り出す ---------- */
 function grab(){
   const src=frozen?frz:v,vw=frozen?frz.width:v.videoWidth,vh=frozen?frz.height:v.videoHeight;if(!vw||!vh)return null;
   const g=$('#guide').getBoundingClientRect(),s=stage.getBoundingClientRect();
   const cxs=s.width/2,cys=s.height/2;
-  // 画面上の点 → 拡大前の点
   const un=(px,py)=>[cxs+(px-cxs-TX)/Z,cys+(py-cys-TY)/Z];
   const [ax,ay]=un(g.left-s.left,g.top-s.top),[bx,by]=un(g.right-s.left,g.bottom-s.top);
-  // object-fit:cover の変換
   const k=Math.max(s.width/vw,s.height/vh),ox=(s.width-vw*k)/2,oy=(s.height-vh*k)/2;
   const x=Math.max(0,(ax-ox)/k),y=Math.max(0,(ay-oy)/k);
   const w=Math.min(vw-x,(bx-ax)/k),h=Math.min(vh-y,(by-ay)/k);
@@ -189,26 +372,23 @@ function grab(){
   cx.drawImage(src,x,y,w,h,0,0,cv.width,cv.height);
   return cx.getImageData(0,0,cv.width,cv.height);
 }
-
 function clean(t){
   return t.split('\n').map(l=>l.replace(/\s+/g,' ').replace(/(?<=[㐀-鿿])\s+(?=[㐀-鿿，。、！？：；（）])/g,'').replace(/(?<=[，。、！？：；（）])\s+(?=[㐀-鿿])/g,'').trim())
     .filter(l=>{const h=[...l].filter(c=>HAN.test(c)).length;return h>=1&&h/[...l.replace(/\s/g,'')].length>=0.5});
 }
+function rubyLocal(l){
+  const orig=[...l];let simp=l;try{const c=t2s(l);if([...c].length===orig.length)simp=c}catch{}
+  const segs=pinyinPro.pinyin(simp,{type:'all'});const ok=segs.length===orig.length;
+  return {html:segs.map((s,k)=>{const ch=ok?orig[k]:s.origin;return s.isZh?`<ruby>${esc(ch)}<rt>${esc(s.pinyin)}</rt></ruby>`:`<span class="plain">${esc(ch)}</span>`}).join(''),py:segs.map(s=>s.isZh?s.pinyin:'').filter(Boolean).join(' ')};
+}
 function render(){
   if(!lines.length){$('#out').innerHTML='<div class="empty">文字が見つかりません。<br>枠いっぱいに文字が入るように、近づけるか拡大してください。</div>';return}
-  $('#out').innerHTML=lines.map((l,i)=>{
-    const orig=[...l];let simp=l;try{const c=t2s(l);if([...c].length===orig.length)simp=c}catch{}
-    const segs=pinyinPro.pinyin(simp,{type:'all'});
-    const ok=segs.length===orig.length;
-    const body=segs.map((s,k)=>{const ch=ok?orig[k]:s.origin;return s.isZh?`<ruby>${esc(ch)}<rt>${esc(s.pinyin)}</rt></ruby>`:`<span class="plain">${esc(ch)}</span>`}).join('');
-    return `<div class="ln" data-i="${i}" role="button" tabindex="0">${body}<div class="py">${esc(segs.map(s=>s.isZh?s.pinyin:'').filter(Boolean).join(' '))}</div></div>`;
-  }).join('');
+  $('#out').innerHTML=lines.map((l,i)=>{const r=rubyLocal(l);return `<div class="ln"><div class="lt" data-i="${i}" role="button" tabindex="0" aria-label="この文を翻訳">${r.html}<div class="py">${esc(r.py)}</div></div><button class="say" data-s="${i}" aria-label="発音">🔊</button></div>`}).join('');
 }
-
 async function loop(){
-  while(true){
-    if(!worker||document.hidden||(frozen&&!dirty)){await sleep(250);continue}
-    if(frozen)await sleep(350); // 指を動かし終わるのを少し待つ
+  for(;;){
+    if(!worker||tab!=='cam'||document.hidden||(frozen&&!dirty)){await sleep(250);continue}
+    if(frozen)await sleep(350);
     dirty=false;
     const c=grab();if(!c){await sleep(300);continue}
     $('#guide').classList.add('busy');
@@ -217,15 +397,12 @@ async function loop(){
       const top=t=>Array.isArray(t.box)?Math.min(...t.box.map(p=>p[1])):0;
       const good=(res.texts||[]).filter(t=>t&&t.text&&(t.mean??1)>=0.75).sort((a,b)=>top(a)-top(b));
       const ls=clean(good.map(t=>t.text).join('\n'));
-      if(ls.length){lines=ls;render();}
-      else if(!lines.length||frozen)render();
+      if(ls.length){lines=ls;render()}else if(!lines.length||frozen)render();
     }catch(e){console.warn(e)}
     $('#guide').classList.remove('busy');
     if(!frozen)await sleep(250);
   }
 }
-
-/* ---------- カメラ ---------- */
 async function openCam(){
   $('#err').textContent='';
   try{
@@ -238,56 +415,283 @@ async function openCam(){
   }
 }
 $('#go').onclick=openCam;
-
-/* ---------- 止める / 再開 ---------- */
+function camOn(){
+  if(!stream)openCam();else v.play().catch(()=>{});
+  if(!engineStarted){engineStarted=true;loadEngine().catch(e=>{console.warn(e);engineStarted=false;st('文字認識を読み込めませんでした。電波のよい場所で開き直してください')})}
+}
+function camOff(){try{v.pause()}catch{}}
 function setFrozen(f){
-  if(f){
-    if(!v.videoWidth){toast('カメラの準備中です');return}
-    frz.width=v.videoWidth;frz.height=v.videoHeight;frz.getContext('2d').drawImage(v,0,0);
-    frozen=true;dirty=true;
-  }else{frozen=false;v.play().catch(()=>{})}
+  if(f){if(!v.videoWidth){toast('カメラの準備中です');return}frz.width=v.videoWidth;frz.height=v.videoHeight;frz.getContext('2d').drawImage(v,0,0);frozen=true;dirty=true}
+  else{frozen=false;v.play().catch(()=>{})}
   stage.classList.toggle('frozen',frozen);
   $('#shut').textContent=frozen?'再開':'止める';$('#shut').setAttribute('aria-pressed',frozen);
   $('#hint').textContent=frozen?'拡大・移動して、読みたい字を枠に入れてください':'中国語の文字を枠に入れてください';
   status();
 }
 $('#shut').onclick=()=>setFrozen(!frozen);
-
-/* ---------- 簡体字 / 繁体字（前回の設定を引き継ぐ） ---------- */
-function showLang(){
-  $('#sim').classList.toggle('on',lang==='chi_sim');$('#tra').classList.toggle('on',lang==='chi_tra');
-  $('#sim').setAttribute('aria-pressed',lang==='chi_sim');$('#tra').setAttribute('aria-pressed',lang==='chi_tra');
-}
-function setLang(l){if(l===lang)return;lang=l;store.set('kz.lang',l);showLang();if(lines.length)render()}
-$('#sim').onclick=()=>setLang('chi_sim');
-$('#tra').onclick=()=>setLang('chi_tra');
-
-/* ---------- 文字の大きさ・結果を広げる ---------- */
 let fs=+store.get('kz.fs','30')||30;
-function applyFs(){fs=Math.max(20,Math.min(56,fs));$('#app').style.setProperty('--fs',fs+'px');store.set('kz.fs',String(fs))}
+function applyFs(){fs=Math.max(20,Math.min(56,fs));$('#cam').style.setProperty('--fs',fs+'px');store.set('kz.fs',String(fs))}
 $('#fsm').onclick=()=>{fs-=4;applyFs()};$('#fsp').onclick=()=>{fs+=4;applyFs()};
-$('#wide').onclick=()=>{const w=$('#app').classList.toggle('wide');$('#wide').setAttribute('aria-pressed',w);store.set('kz.wide',w?'1':'0');setTimeout(()=>{dirty=true},300)};
-if(store.get('kz.wide','0')==='1'){$('#app').classList.add('wide');$('#wide').setAttribute('aria-pressed','true')}
+$('#wide').onclick=()=>{const w=$('#cam').classList.toggle('wide');$('#wide').setAttribute('aria-pressed',w);store.set('kz.wide',w?'1':'0');setTimeout(()=>{dirty=true},300)};
+if(store.get('kz.wide','0')==='1'){$('#cam').classList.add('wide');$('#wide').setAttribute('aria-pressed','true')}
+function sendToTr(text){if(!text)return;$('#src').value=text;show('tr');translate()}
+$('#out').addEventListener('click',e=>{
+  const s=e.target.closest('.say');if(s){speak(lines[+s.dataset.s]||'');return}
+  const d=e.target.closest('.lt');if(d){if(!frozen&&v.videoWidth)setFrozen(true);sendToTr(lines[+d.dataset.i]||'')}
+});
+$('#out').addEventListener('keydown',e=>{if(e.key==='Enter'){const d=e.target.closest('.lt');if(d)sendToTr(lines[+d.dataset.i]||'')}});
+$('#copy').onclick=async()=>{if(!lines.length){toast('まだ文字がありません');return}try{await navigator.clipboard.writeText(lines.join('\n'));toast('コピーしました')}catch{toast('コピーできませんでした')}};
+$('#trAll').onclick=()=>{if(!lines.length){toast('まだ文字がありません');return}if(!frozen&&v.videoWidth)setFrozen(true);sendToTr(lines.join('\n'))};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&!frozen&&tab==='cam')v.play().catch(()=>{})});
+window.addEventListener('resize',()=>applyZ(false));
 
-/* ---------- 発音・コピー ---------- */
-function speak(t){
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang==='chi_tra'?'zh-TW':'zh-CN';u.rate=.85;speechSynthesis.speak(u)}catch{toast('発音を再生できません')}
+/* ===================== Claude（利用者自身の API キーで直接呼び出す） ===================== */
+const getKey=()=>store.get('kt.key','');
+const getModel=()=>store.get('kt.model','claude-opus-5-5');
+function client(){
+  // キーはこの端末の localStorage にだけ置き、api.anthropic.com へ直接送る
+  return new window.Anthropic({apiKey:getKey(),dangerouslyAllowBrowser:true,maxRetries:1,timeout:90000});
 }
-$('#out').addEventListener('click',e=>{const d=e.target.closest('.ln');if(d)speak(lines[+d.dataset.i]||'')});
-$('#out').addEventListener('keydown',e=>{if(e.key==='Enter'){const d=e.target.closest('.ln');if(d)speak(lines[+d.dataset.i]||'')}});
-async function copyText(){
-  if(!lines.length){toast('まだ文字がありません');return}
-  try{await navigator.clipboard.writeText(lines.join('\n'));toast('コピーしました')}catch{toast('コピーできませんでした')}
+function parseJSON(t){
+  try{return JSON.parse(t)}catch{}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch{}}
+  throw new Error('返答を読み取れませんでした。もう一度試してください');
 }
-$('#copy').onclick=copyText;
-$('#kotoba').addEventListener('click',()=>{if(lines.length)copyText()});
+async function ask(content,schema,maxTokens){
+  const c=client(),model=getModel();
+  const base={model,max_tokens:maxTokens,system:SYS(),messages:[{role:'user',content}],output_config:{effort:'low',format:{type:'json_schema',schema}}};
+  let r;
+  try{
+    // 安全判定で断られたときに別モデルで続ける仕組み（Haiku には無い）
+    r=model==='claude-haiku-5-5'?await c.messages.create(base):await c.beta.messages.create({...base,betas:['server-side-fallback-2026-07-01'],fallbacks:'default'});
+  }catch(e){
+    if(e&&e.status===400&&!/credit|balance/i.test(e.message||'')){
+      r=await c.messages.create({model,max_tokens:maxTokens,system:SYS()+'\n返答は次の形の JSON だけにしてください: '+JSON.stringify(schema),messages:[{role:'user',content}],output_config:{effort:'low'}});
+    }else throw e;
+  }
+  if(r.stop_reason==='refusal')throw new Error('この内容は処理できませんでした');
+  const text=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  if(r.stop_reason==='max_tokens'&&!text.trim().endsWith('}'))throw new Error('返答が長すぎて途中で切れました。文を短くしてください');
+  return parseJSON(text);
+}
+function apiErr(e){
+  const s=e&&e.status,m=(e&&e.message)||'';
+  if(s===401)return 'API キーが正しくありません。設定で確認してください';
+  if(s===403)return 'このキーではこのモデルを使えません。設定でモデルを変えてみてください';
+  if(s===404)return 'このモデルが見つかりません。設定でモデルを変えてみてください';
+  if(s===429)return '短い時間に使いすぎました。少し待ってから試してください';
+  if(/credit|balance/i.test(m))return 'クレジット残高が足りません。console.anthropic.com の Billing で追加してください';
+  if(s===529||s===503||s===500)return 'Claude が混み合っています。少し待ってから試してください';
+  if(/fetch|network|connection/i.test(m))return '通信できませんでした。電波を確認してください';
+  return m||'うまくいきませんでした';
+}
 
-/* ---------- 起動：すぐにカメラと文字認識を始める ---------- */
-showLang();applyFs();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&!frozen)v.play().catch(()=>{})});
-window.addEventListener('resize',()=>{applyZ(false)});
-openCam();
-loadEngine().catch(e=>{console.warn(e);st('文字認識を読み込めませんでした。電波のよい場所で開き直してください')});
+const SYS=()=>`あなたは中国語上級の日本人学習者（中国語検定準1級を目指している）のための翻訳・語彙アシスタントです。
+- 中国語の表記: ${script==='t'?'繁体字（台湾式）。ピンインは台湾で標準とされる発音で書く（例: 垃圾 lèsè、星期 xīngqí）':'簡体字（大陸式）。ピンインは大陸の普通話の発音で書く'}。
+- ピンインは声調記号つき（nǐ hǎo）。ひらがな・カタカナの読みは付けない。
+- 解説は日本語で簡潔に。上級者向けに、基本語（的、是、我など）は省き、検定に出そうな語・成語・慣用表現・ニュアンスの違いを優先する。
+- 各語の tw と cn には、台湾と大陸それぞれでの言い方・用法・発音を書く。違いがなければ両方に同じ語を書き、diff は「違いなし」。`;
+
+const WORD={type:'object',additionalProperties:false,required:['w','py','pos','ja','ex','ex_ja','tw','cn','diff'],properties:{
+  w:{type:'string',description:'見出し語（選んだ字体で）'},py:{type:'string'},pos:{type:'string',description:'品詞（日本語）'},ja:{type:'string',description:'日本語の意味'},
+  ex:{type:'string',description:'短い中国語の例文'},ex_ja:{type:'string'},tw:{type:'string',description:'台湾での言い方・用法・発音'},cn:{type:'string',description:'大陸での言い方・用法・発音'},diff:{type:'string',description:'台湾と大陸の違いの説明'}}};
+const TR={type:'object',additionalProperties:false,required:['src_text','src_lang','translation','zh','note','words'],properties:{
+  src_text:{type:'string',description:'訳した元の文（写真のときは読み取った文、改行は保つ）'},
+  src_lang:{type:'string',description:'元の言語名（日本語で）'},
+  translation:{type:'string',description:'訳文'},
+  zh:{type:'array',description:'元の文と訳文のうち中国語の方を語ごとに区切ったもの。t は語、p はそのピンイン（句読点・数字・記号は p を空に）',items:{type:'object',additionalProperties:false,required:['t','p'],properties:{t:{type:'string'},p:{type:'string'}}}},
+  note:{type:'string',description:'訳のニュアンスや文法の補足（日本語・2文まで）'},
+  words:{type:'array',description:'解説する語（3〜8語）',items:WORD}}};
+
+const ZHNAME=()=>script==='t'?'中国語（繁体字・台湾）':'中国語（簡体字・大陸）';
+function instr(){
+  const d=$('#dir').value;
+  if(d==='auto')return `元の文が中国語なら日本語に訳してください。それ以外の言語なら${ZHNAME()}に訳してください。`;
+  if(d==='zh')return `${ZHNAME()}に訳してください。元の文が中国語なら、${ZHNAME()}の自然な表現に書き直してください。`;
+  return `${d==='ja'?'日本語':'英語'}に訳してください。`;
+}
+
+/* ---------- 翻訳画面 ---------- */
+let pyOn=store.get('kt.py','1')==='1';
+let last=null;
+const dirSel=$('#dir');dirSel.value=store.get('kt.dir','auto');dirSel.onchange=()=>store.set('kt.dir',dirSel.value);
+$('#paste').onclick=async()=>{try{$('#src').value=await navigator.clipboard.readText()}catch{toast('貼り付けできませんでした。欄を長押しして貼り付けてください')}};
+$('#go2').onclick=()=>translate();
+$('#src').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))translate()});
+
+function needKey(){
+  $('#res').innerHTML=`<div class="card"><b>翻訳・解説には API キーが必要です</b><p class="small mute">設定タブでキーを入れると、この画面で翻訳・単語解説・台湾と大陸の比較・単語帳への保存ができます。カメラのピンイン表示はキーなしで使えます。</p><button class="btn pri" id="toCf">設定を開く</button></div>`;
+  $('#toCf').onclick=()=>show('cf');
+}
+let reqId=0;
+async function translate(img){
+  const text=$('#src').value.trim();
+  if(!img&&!text){toast('文を入力してください');return}
+  if(!getKey()){needKey();return}
+  const my=++reqId;
+  $('#res').innerHTML=`<div class="card busy" role="status"><span class="spin"></span>${img?'写真を読んでいます…':'Claude が訳しています…'}</div>`;
+  $('#go2').disabled=true;
+  try{
+    const content=img?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}},{type:'text',text:'写真の中の文字を読み取って src_text に入れ、'+instr()}]
+                     :[{type:'text',text:instr()+'\n\n元の文:\n'+text}];
+    const r=await ask(content,TR,8000);
+    if(my!==reqId)return;
+    last=r;if(img&&r.src_text)$('#src').value=r.src_text;
+    drawRes();
+  }catch(e){console.warn(e);if(my===reqId)$('#res').innerHTML=`<div class="card err">${esc(apiErr(e))}</div>`}
+  if(my===reqId)$('#go2').disabled=false;
+}
+const zhHTML=seg=>(seg||[]).map(s=>s.p?`<ruby>${esc(s.t)}<rt>${esc(s.p)}</rt></ruby>`:esc(s.t)).join('');
+const zhText=seg=>(seg||[]).map(s=>s.t).join('');
+const norm=s=>String(s||'').replace(/[\s，。、！？：；,.!?:;「」『』“”"'（）()]/g,'');
+function drawRes(){
+  const r=last;if(!r)return;
+  const zt=zhText(r.zh),hasZh=norm(zt).length>0;
+  const zhIsSrc=hasZh&&norm(r.src_text).length>0&&(norm(r.src_text).includes(norm(zt).slice(0,6))||norm(zt).includes(norm(r.src_text).slice(0,6)));
+  const words=(r.words||[]).map((w,i)=>wordCard(w,i)).join('');
+  $('#res').innerHTML=`
+  <div class="card ${pyOn?'':'nopy'}">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <span class="lab">${esc(r.src_lang||'')}</span>
+      <span class="row">${hasZh?`<button class="btn sm" id="pyT" aria-pressed="${pyOn}">ピンイン ${pyOn?'ON':'OFF'}</button><button class="btn sm" id="sayZh" aria-label="中国語を発音">🔊</button>`:''}</span>
+    </div>
+    ${hasZh?`<div class="lab">${zhIsSrc?'元の文':'中国語訳'}</div><div class="zh">${zhHTML(r.zh)}</div>`:`<div class="lab">元の文</div><div>${esc(r.src_text)}</div>`}
+    ${hasZh&&!zhIsSrc?`<div class="lab" style="margin-top:6px">元の文</div><div>${esc(r.src_text)}</div>`:''}
+    ${!hasZh||zhIsSrc?`<div class="lab" style="margin-top:6px">訳</div><div class="trj">${esc(r.translation)}</div>`:''}
+    ${r.note?`<div class="note">${esc(r.note)}</div>`:''}
+  </div>
+  ${words?`<div class="card ${pyOn?'':'nopy'}"><div class="row" style="justify-content:space-between"><span class="lab">単語の解説（台湾／大陸）</span><button class="btn sm" id="addAll">全部を単語帳へ</button></div>${words}</div>`:''}`;
+  const pt=$('#pyT');if(pt)pt.onclick=()=>{pyOn=!pyOn;store.set('kt.py',pyOn?'1':'0');drawRes()};
+  const sz=$('#sayZh');if(sz)sz.onclick=()=>speak(zt);
+  const aa=$('#addAll');if(aa)aa.onclick=()=>{let n=0;(r.words||[]).forEach(w=>{if(addWord(w))n++});toast(n?`${n}語を単語帳に入れました`:'もう全部入っています');drawRes()};
+}
+const regionHTML=w=>`<div class="rg"><div><b>台湾</b>${esc(w.tw)}</div><div><b>大陸</b>${esc(w.cn)}</div></div>${w.diff?`<div class="diff">${esc(w.diff)}</div>`:''}`;
+function wordCard(w,i){
+  const have=hasWord(w.w);
+  return `<div class="wc"><div class="wh"><span class="w"><ruby>${esc(w.w)}<rt>${esc(w.py)}</rt></ruby></span>${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<span class="sp"></span>
+    <button class="ico" data-say="${esc(w.w)}" aria-label="発音">🔊</button>
+    <button class="ico ${have?'on':''}" data-add="${i}" aria-label="単語帳に入れる" aria-pressed="${have}">★</button></div>
+    <div>${esc(w.ja)}</div>
+    ${w.ex?`<div class="ex">${esc(w.ex)}<br><span class="mute">${esc(w.ex_ja)}</span></div>`:''}
+    ${regionHTML(w)}</div>`;
+}
+$('#res').addEventListener('click',e=>{
+  const s=e.target.closest('[data-say]');if(s){speak(s.dataset.say);return}
+  const a=e.target.closest('[data-add]');if(a&&last){const w=last.words[+a.dataset.add];if(hasWord(w.w)){delWord(w.w);toast('単語帳から外しました')}else{addWord(w);toast('単語帳に入れました')}drawRes()}
+});
+
+/* ---------- 写真から（Claude が読み取る・高精度） ---------- */
+$('#pic').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(!getKey()){needKey();return}
+  try{
+    const bmp=await createImageBitmap(f);
+    const sc=Math.min(1,1568/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    translate(c.toDataURL('image/jpeg',.85).split(',')[1]);
+  }catch(err){console.warn(err);toast('写真を読み込めませんでした')}
+};
+
+/* ===================== 単語帳（この端末に保存） ===================== */
+let book=[];try{book=JSON.parse(store.get('kt.book','[]'))||[]}catch{book=[]}
+const saveBook=()=>store.set('kt.book',JSON.stringify(book));
+const hasWord=w=>book.some(x=>x.w===w);
+const grad=x=>x.iv>=90&&x.n>0;
+function addWord(w){
+  if(!w||!w.w||hasWord(w.w))return false;
+  book.unshift({w:w.w,py:w.py,pos:w.pos,ja:w.ja,ex:w.ex,ex_ja:w.ex_ja,tw:w.tw,cn:w.cn,diff:w.diff,added:Date.now(),due:Date.now(),iv:0,ease:2.5,n:0});
+  saveBook();return true;
+}
+function delWord(w){book=book.filter(x=>x.w!==w);saveBook()}
+const DAY=864e5;
+function dueText(x){if(grad(x))return '卒業';const d=Math.ceil((x.due-Date.now())/DAY);return d<=0?'今日':`${d}日後`}
+function drawBook(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=book.filter(x=>!q||[x.w,x.py,x.ja].join(' ').toLowerCase().includes(q));
+  $('#bkn').textContent=book.length?`${book.length}語（今日の復習 ${book.filter(x=>x.due<=Date.now()&&!grad(x)).length}語）`:'';
+  $('#bkl').innerHTML=list.length?list.map(x=>`<details><summary class="wl"><span class="w">${esc(x.w)}</span><span class="m"><span class="mute">${esc(x.py)}</span><br>${esc(x.ja)}</span><span class="due">${dueText(x)}</span></summary>
+    <div class="card" style="margin-top:0">${x.ex?`<div class="ex">${esc(x.ex)}<br><span class="mute">${esc(x.ex_ja)}</span></div>`:''}${regionHTML(x)}
+    <div class="row" style="margin-top:10px"><button class="btn sm" data-say="${esc(x.w)}">🔊 発音</button><button class="btn sm" data-del="${esc(x.w)}">削除</button></div></div></details>`).join('')
+    :`<div class="empty">${book.length?'見つかりません':'まだ単語がありません。<br>翻訳の結果で ★ を押すと、ここに入ります。'}</div>`;
+}
+$('#q').oninput=drawBook;
+$('#bkl').addEventListener('click',e=>{
+  const s=e.target.closest('[data-say]');if(s){speak(s.dataset.say);return}
+  const d=e.target.closest('[data-del]');if(d&&confirm(`「${d.dataset.del}」を削除しますか？`)){delWord(d.dataset.del);drawBook()}
+});
+
+/* ===================== テスト（忘却曲線にそった復習） ===================== */
+let mode=store.get('kt.mode','zh'),cur=null,shown=false,doneToday=0;
+function showMode(){$$('[data-m]').forEach(b=>{const on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+$$('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;store.set('kt.mode',mode);showMode();shown=false;drawCard()});
+const dueList=()=>{const now=Date.now();return book.filter(x=>x.due<=now&&!grad(x)).sort((a,b)=>a.due-b.due)};
+function nextCard(){cur=dueList()[0]||null;shown=false;drawCard()}
+function drawCard(){
+  $('#tsn').textContent=`残り ${dueList().length}語・今回 ${doneToday}語`;
+  if(!book.length){$('#tsb').innerHTML='<div class="empty">単語帳が空です。<br>翻訳の結果で ★ を押して単語を集めましょう。</div>';return}
+  if(!cur){
+    const nx=book.filter(x=>!grad(x)).sort((a,b)=>a.due-b.due)[0];
+    $('#tsb').innerHTML=`<div class="card fc"><p style="font-size:20px;font-weight:700">今日の復習はおわりです</p>${nx?`<p class="small mute">次は「${esc(nx.w)}」${esc(dueText(nx))}</p><button class="btn" id="more">先取りでもう少しやる</button>`:''}</div>`;
+    const m=$('#more');if(m)m.onclick=()=>{cur=nx;shown=false;drawCard()};return}
+  const x=cur;
+  const q=mode==='zh'?`<div class="q">${esc(x.w)}</div>`:`<div class="q ja">${esc(x.ja)}</div>`;
+  $('#tsb').innerHTML=`<div class="card fc">${q}
+    ${shown?`<div class="ans"><div class="wh"><span class="w"><ruby>${esc(x.w)}<rt>${esc(x.py)}</rt></ruby></span>${x.pos?`<span class="pos">${esc(x.pos)}</span>`:''}<span class="sp"></span><button class="ico" data-say="${esc(x.w)}" aria-label="発音">🔊</button></div>
+      <div>${esc(x.ja)}</div>${x.ex?`<div class="ex">${esc(x.ex)}<br><span class="mute">${esc(x.ex_ja)}</span></div>`:''}${regionHTML(x)}</div>
+      <div class="grade"><button class="btn" data-g="again">もう一度</button><button class="btn" data-g="hard">むずかしい</button><button class="btn pri" data-g="good">覚えた</button></div>`
+    :`<button class="btn pri" id="reveal" style="margin-top:20px;min-width:60%">答えを見る</button>`}
+  </div>`;
+  if(!shown)$('#reveal').onclick=()=>{shown=true;drawCard();speak(x.w)};
+}
+function grade(g){
+  const x=cur;if(!x)return;
+  if(g==='again'){x.iv=1;x.ease=Math.max(1.3,x.ease-.2)}
+  else if(g==='hard'){x.iv=Math.max(1,Math.round((x.iv||1)*1.2));x.ease=Math.max(1.3,x.ease-.15)}
+  else{x.iv=x.iv?Math.round(x.iv*x.ease):3}
+  x.n++;
+  x.due=g==='again'?Date.now()+10*60e3:Date.now()+x.iv*DAY*(1+(Math.random()*.1-.05));
+  saveBook();doneToday++;
+  if(g==='good'&&x.iv>=90)toast(`「${x.w}」は卒業です`);
+  nextCard();
+}
+$('#tsb').addEventListener('click',e=>{
+  const s=e.target.closest('[data-say]');if(s){speak(s.dataset.say);return}
+  const g=e.target.closest('[data-g]');if(g)grade(g.dataset.g);
+});
+
+/* ===================== 設定 ===================== */
+$('#key').value=getKey()?'••••••••':'';
+$('#key').addEventListener('focus',()=>{if($('#key').value.startsWith('•'))$('#key').value=''});
+const modelSel=$('#model');modelSel.value=getModel();modelSel.onchange=()=>store.set('kt.model',modelSel.value);
+function keyMsg(t,bad){const e=$('#keyMsg');e.textContent=t;e.className='small'+(bad?' err':'')}
+keyMsg(getKey()?'キーは保存されています。':'キーはまだ入っていません。');
+$('#keySave').onclick=async()=>{
+  const k=$('#key').value.trim();
+  if(k&&!k.startsWith('•')){if(!/^sk-ant-/.test(k)){keyMsg('「sk-ant-」で始まるキーを貼り付けてください',true);return}store.set('kt.key',k);$('#key').value='••••••••'}
+  if(!getKey()){keyMsg('キーを貼り付けてください',true);return}
+  keyMsg('接続を確かめています…');
+  try{await client().models.retrieve(getModel());keyMsg('つながりました。翻訳タブで使えます。')}
+  catch(e){keyMsg(apiErr(e),true)}
+};
+$('#keyDel').onclick=()=>{store.del('kt.key');$('#key').value='';keyMsg('キーを消しました。')};
+$('#exp').onclick=()=>{
+  const b=new Blob([JSON.stringify({app:'claude-honyaku',v:1,book},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='claude-honyaku-tango.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+$('#imp').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());const arr=Array.isArray(j)?j:j.book;let n=0;
+    for(const x of arr||[]){if(x&&x.w&&!hasWord(x.w)){book.push({ease:2.5,iv:0,n:0,due:Date.now(),added:Date.now(),...x});n++}}
+    saveBook();toast(`${n}語を読み込みました`);drawBook();
+  }catch{toast('読み込めませんでした')}
+};
+
+/* ===================== 起動 ===================== */
+showScript();showMode();applyFs();
+const startTab=new URLSearchParams(location.search).get('tab')||store.get('kt.tab','cam');
+show(['cam','tr','bk','ts','cf'].includes(startTab)?startTab:'cam');
 loop();
 }
 </script>
