@@ -167,7 +167,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
       <div id="status"><span id="st">準備中…</span>
         <span class="tools"><button id="fsm" aria-label="文字を小さく">A−</button><button id="fsp" aria-label="文字を大きく">A＋</button><button id="wide" aria-label="結果を広げる" aria-pressed="false">⤢</button></span></div>
       <div id="prog"><i></i></div>
-      <div id="out"><div class="empty">ここにピンインが出ます。<br>行をタップすると、その文を翻訳・解説します。</div></div>
+      <div id="out"><div class="empty">ここにピンインが出ます。<br>行をタップすると、その文をクロード翻訳で解説します。</div></div>
       <div class="bar">
         <button class="btn" id="copy">コピー</button>
         <button class="btn pri" id="trAll">全部を翻訳・解説</button>
@@ -434,7 +434,14 @@ function applyFs(){fs=Math.max(20,Math.min(56,fs));$('#cam').style.setProperty('
 $('#fsm').onclick=()=>{fs-=4;applyFs()};$('#fsp').onclick=()=>{fs+=4;applyFs()};
 $('#wide').onclick=()=>{const w=$('#cam').classList.toggle('wide');$('#wide').setAttribute('aria-pressed',w);store.set('kz.wide',w?'1':'0');setTimeout(()=>{dirty=true},300)};
 if(store.get('kz.wide','0')==='1'){$('#cam').classList.add('wide');$('#wide').setAttribute('aria-pressed','true')}
-function sendToTr(text){if(!text)return;$('#src').value=text;show('tr');translate()}
+const FREE='https://claude.ai/artifact/8ZTPYYENn7ktc1HX3KUM9T';
+async function handoff(text){
+  // キーがないときは、無料のクロード翻訳（claude.ai）へ文を渡す
+  try{await navigator.clipboard.writeText(text)}catch{}
+  window.open(FREE,'_blank','noopener');
+  toast('コピーしました。クロード翻訳で「貼り付けて訳す」を押してください');
+}
+function sendToTr(text){if(!text)return;if(!getKey()){handoff(text);return}$('#src').value=text;show('tr');translate()}
 $('#out').addEventListener('click',e=>{
   const s=e.target.closest('.say');if(s){speak(lines[+s.dataset.s]||'');return}
   const d=e.target.closest('.lt');if(d){if(!frozen&&v.videoWidth)setFrozen(true);sendToTr(lines[+d.dataset.i]||'')}
@@ -521,8 +528,9 @@ $('#go2').onclick=()=>translate();
 $('#src').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))translate()});
 
 function needKey(){
-  $('#res').innerHTML=`<div class="card"><b>翻訳・解説には API キーが必要です</b><p class="small mute">設定タブでキーを入れると、この画面で翻訳・単語解説・台湾と大陸の比較・単語帳への保存ができます。カメラのピンイン表示はキーなしで使えます。</p><button class="btn pri" id="toCf">設定を開く</button></div>`;
+  $('#res').innerHTML=`<div class="card"><b>翻訳・解説には API キーが必要です</b><p class="small mute">キーなしで使うなら、claude.ai のクロード翻訳（無料）で解説できます。文はコピーされるので、開いた先で「貼り付けて訳す」を押してください。</p><div class="row"><button class="btn pri" id="toFree">クロード翻訳（無料）で解説</button><button class="btn" id="toCf">キーを設定する</button></div></div>`;
   $('#toCf').onclick=()=>show('cf');
+  $('#toFree').onclick=()=>handoff($('#src').value.trim());
 }
 let reqId=0;
 async function translate(img){
