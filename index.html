@@ -91,17 +91,16 @@ button:focus-visible,a:focus-visible{outline:3px solid #f80;outline-offset:2px}
     <div id="status"><span id="st">準備中…</span>
       <span class="tools"><button id="fsm" aria-label="文字を小さく">A−</button><button id="fsp" aria-label="文字を大きく">A＋</button><button id="wide" aria-label="結果を広げる" aria-pressed="false">⤢</button></span></div>
     <div id="prog"><i></i></div>
-    <div id="out"><div class="empty">ここにピンインが出ます。行をタップすると発音します。<br><b>正確に読みたいときは、下の「クロード翻訳」の「カメラで読む」を使ってください（AIが高精度で読み取ります）。</b></div></div>
+    <div id="out"><div class="empty">ここにピンインが出ます。行をタップすると発音します。<br>意味や単語の解説は「クロード翻訳で解説」へ。</div></div>
     <div class="bar">
       <button id="copy">コピー</button>
-      <a id="kotoba" class="pri" href="https://claude.ai/artifact/8ZTPYYENn7ktc1HX3KUM9T" target="_blank" rel="noopener">クロード翻訳で高精度に読む</a>
+      <a id="kotoba" class="pri" href="https://claude.ai/artifact/8ZTPYYENn7ktc1HX3KUM9T" target="_blank" rel="noopener">クロード翻訳で解説</a>
     </div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
 
 <script src="vendor/pinyin-pro.js"></script>
-<script src="vendor/tesseract.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -120,19 +119,29 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 function st(t){$('#st').textContent=t}
 function prog(p){$('#prog i').style.width=Math.round(p*100)+'%'}
 
-/* ---------- 文字認識エンジン ---------- */
-async function loadWorker(l){
-  const my=++wid;
-  st('文字認識を読み込み中…（初回のみ少し時間がかかります）');prog(0);
-  const old=worker;worker=null;if(old)old.terminate().catch(()=>{});
-  const w=await Tesseract.createWorker(l,1,{
-    workerPath:abs('vendor/worker.min.js'),corePath:abs('vendor/core'),langPath:abs('vendor/lang'),
-    workerBlobURL:false,gzip:true,
-    logger:m=>{if(my===wid&&typeof m.progress==='number'&&/load|initializ/.test(m.status||''))prog(m.progress)}
-  });
-  await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'0'});
-  if(my!==wid){w.terminate().catch(()=>{});return}
-  worker=w;prog(1);dirty=true;status();
+/* ---------- 文字認識エンジン（PaddleOCR・端末内で動作） ---------- */
+const P='vendor/paddle/';
+const FILES=[['gocr.js',10.6e6],['ort-wasm-simd-threaded.wasm',14.8e6],['ch_PP-OCRv4_det_infer.onnx',4.7e6],['ch_PP-OCRv4_rec_infer.onnx',10.8e6],['ppocr_keys_v1.txt',3e4]];
+let ocr=null,t2s=s=>s;
+async function prefetch(){
+  const total=FILES.reduce((a,f)=>a+f[1],0);let got=0;
+  for(const [f] of FILES){
+    const r=await fetch(abs(P+f));if(!r.ok)throw new Error(f);
+    if(!r.body){await r.arrayBuffer();continue}
+    const rd=r.body.getReader();
+    for(;;){const {done,value}=await rd.read();if(done)break;got+=value.length;prog(Math.min(.97,got/total));st(`文字認識を準備中… ${Math.round(got/1e6)} / ${Math.round(total/1e6)} MB（初回のみ）`)}
+  }
+}
+function loadScript(src){return new Promise((ok,ng)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ng;document.head.append(e)})}
+async function loadEngine(){
+  st('文字認識を準備中…');prog(0);
+  await prefetch();
+  await loadScript(abs(P+'gocr.js'));
+  const {Ocr,ort,t2s:conv}=window.GOcr;t2s=conv;
+  ort.env.wasm.wasmPaths=abs(P);ort.env.wasm.numThreads=1;
+  st('文字認識を起動中…');
+  ocr=await Ocr.create({models:{detectionPath:abs(P+'ch_PP-OCRv4_det_infer.onnx'),recognitionPath:abs(P+'ch_PP-OCRv4_rec_infer.onnx'),dictionaryPath:abs(P+'ppocr_keys_v1.txt')}});
+  worker=ocr;prog(1);dirty=true;status();
 }
 function status(){st(frozen?'停止中：拡大・移動すると読み直します':'読み取り中…')}
 
@@ -175,11 +184,10 @@ function grab(){
   const x=Math.max(0,(ax-ox)/k),y=Math.max(0,(ay-oy)/k);
   const w=Math.min(vw-x,(bx-ax)/k),h=Math.min(vh-y,(by-ay)/k);
   if(w<8||h<8)return null;
-  const sc=Math.min(3,1000/w);
+  const sc=Math.min(2,960/Math.max(w,h));
   cv.width=Math.round(w*sc);cv.height=Math.round(h*sc);
-  cx.filter='grayscale(1) contrast(1.4)';
   cx.drawImage(src,x,y,w,h,0,0,cv.width,cv.height);
-  return cv;
+  return cx.getImageData(0,0,cv.width,cv.height);
 }
 
 function clean(t){
@@ -189,8 +197,11 @@ function clean(t){
 function render(){
   if(!lines.length){$('#out').innerHTML='<div class="empty">文字が見つかりません。<br>枠いっぱいに文字が入るように、近づけるか拡大してください。</div>';return}
   $('#out').innerHTML=lines.map((l,i)=>{
-    const body=pinyinPro.pinyin(l,{type:'all'}).map(s=>s.isZh?`<ruby>${esc(s.origin)}<rt>${esc(s.pinyin)}</rt></ruby>`:`<span class="plain">${esc(s.origin)}</span>`).join('');
-    return `<div class="ln" data-i="${i}" role="button" tabindex="0">${body}<div class="py">${esc(pinyinPro.pinyin(l))}</div></div>`;
+    const orig=[...l];let simp=l;try{const c=t2s(l);if([...c].length===orig.length)simp=c}catch{}
+    const segs=pinyinPro.pinyin(simp,{type:'all'});
+    const ok=segs.length===orig.length;
+    const body=segs.map((s,k)=>{const ch=ok?orig[k]:s.origin;return s.isZh?`<ruby>${esc(ch)}<rt>${esc(s.pinyin)}</rt></ruby>`:`<span class="plain">${esc(ch)}</span>`}).join('');
+    return `<div class="ln" data-i="${i}" role="button" tabindex="0">${body}<div class="py">${esc(segs.map(s=>s.isZh?s.pinyin:'').filter(Boolean).join(' '))}</div></div>`;
   }).join('');
 }
 
@@ -202,11 +213,11 @@ async function loop(){
     const c=grab();if(!c){await sleep(300);continue}
     $('#guide').classList.add('busy');
     try{
-      const {data}=await worker.recognize(c,{},{text:true,blocks:true});
-      const raw=[];
-      for(const bl of data.blocks||[])for(const pa of bl.paragraphs||[])for(const li of pa.lines||[])if(li.confidence>=40)raw.push(li.text);
-      const ls=clean(raw.join('\n'));
-      if(ls.length){lines=ls;render();$('#conf').textContent='確度 '+Math.round(data.confidence)+'%'}
+      const res=await worker.detect({data:c.data,width:c.width,height:c.height});
+      const top=t=>Array.isArray(t.box)?Math.min(...t.box.map(p=>p[1])):0;
+      const good=(res.texts||[]).filter(t=>t&&t.text&&(t.mean??1)>=0.75).sort((a,b)=>top(a)-top(b));
+      const ls=clean(good.map(t=>t.text).join('\n'));
+      if(ls.length){lines=ls;render();}
       else if(!lines.length||frozen)render();
     }catch(e){console.warn(e)}
     $('#guide').classList.remove('busy');
@@ -247,7 +258,7 @@ function showLang(){
   $('#sim').classList.toggle('on',lang==='chi_sim');$('#tra').classList.toggle('on',lang==='chi_tra');
   $('#sim').setAttribute('aria-pressed',lang==='chi_sim');$('#tra').setAttribute('aria-pressed',lang==='chi_tra');
 }
-function setLang(l){if(l===lang)return;lang=l;store.set('kz.lang',l);showLang();loadWorker(l).catch(()=>st('文字認識を読み込めませんでした'))}
+function setLang(l){if(l===lang)return;lang=l;store.set('kz.lang',l);showLang();if(lines.length)render()}
 $('#sim').onclick=()=>setLang('chi_sim');
 $('#tra').onclick=()=>setLang('chi_tra');
 
@@ -276,7 +287,7 @@ showLang();applyFs();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream&&!frozen)v.play().catch(()=>{})});
 window.addEventListener('resize',()=>{applyZ(false)});
 openCam();
-loadWorker(lang).catch(()=>st('文字認識を読み込めませんでした。電波のよい場所で開き直してください'));
+loadEngine().catch(e=>{console.warn(e);st('文字認識を読み込めませんでした。電波のよい場所で開き直してください')});
 loop();
 }
 </script>
