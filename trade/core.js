@@ -91,6 +91,21 @@ function match(b,id,last,now){
   }
   return done;
 }
-const api={SEC,sma,ema,bollinger,rsi,macd,demoPrice,demoBars,demoBar,bucket,newBook,cashOf,reserved,sellable,place,match};
+// ---- 株のまとめ登録 ----
+// 1行に「コード 名前 株数 取得単価」。名前・株数・単価は省ける。区切りはタブ・カンマ・空白
+const CODE=/^[0-9A-Z][0-9A-Z.\-]{0,9}$/i;
+const guessMarket=c=>/^\d[\dA-Z]\d[\dA-Z]$/i.test(c)?'JPX':/^[A-Z.\-]+$/i.test(c)?'':null;
+function parseStocks(text){
+  const ok=[],bad=[];
+  for(const raw of text.split('\n')){
+    const l=raw.normalize('NFKC').replace(/、/g,',').trim();if(!l)continue;
+    const c=l.split(','),f=(l.includes('\t')?l.split('\t'):/,\s/.test(l)?l.split(/,\s+/):CODE.test(c[0].trim())?c:l.split(/\s+/)).map(x=>x.trim()).filter(Boolean);
+    const code=f.shift(),n=[],name=[];
+    for(const x of f){const v=x.replace(/^[¥$]|[株円]$/g,'');if(/^(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(v))n.push(+v.replace(/,/g,''));else name.push(x)}
+    if(!CODE.test(code)||n.length>2||n.some(x=>!(x>0)))bad.push(raw.trim());else ok.push({code:code.toUpperCase(),name:name.join(' '),qty:n[0]??null,avg:n[1]??null});
+  }
+  return{ok,bad};
+}
+const api={guessMarket,parseStocks,SEC,sma,ema,bollinger,rsi,macd,demoPrice,demoBars,demoBar,bucket,newBook,cashOf,reserved,sellable,place,match};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Core=api;
 })(typeof window!=='undefined'?window:globalThis);

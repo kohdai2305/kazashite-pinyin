@@ -14,3 +14,10 @@ test('成行の買いと売りで損益が合う',()=>{const b=C.newBook();A.equ
 test('余力・保有数・数量の検査',()=>{const b=C.newBook();A.match(C.place(b,o('buy','market',1e6),50,1),/余力/);A.match(C.place(b,o('sell','market',1),50,1),/保有数/);A.match(C.place(b,o('buy','market',1.5),50,1),/整数/);A.equal(C.place(b,o('buy','limit',1500,40),50,1),null);A.match(C.place(b,o('buy','market',1000),50,1),/余力/)});
 test('指値と逆指値の約定',()=>{const b=C.newBook();C.place(b,o('buy','limit',10,45),50,1);A.equal(C.match(b,'X',46,2).length,0);A.equal(C.match(b,'X',44,3).length,1);A.equal(b.pos.X.avg,44);
   A.match(C.place(b,o('sell','stop',10,50),44,4),/現在値/);C.place(b,o('sell','stop',10,40),44,4);A.match(C.place(b,o('sell','market',1),44,4),/保有数/);C.match(b,'X',39,5);A.equal(b.pos.X,undefined);A.equal(b.orders.length,0)});
+test('まとめ登録の読み取り',()=>{
+  const g=s=>{const r=C.parseStocks(s);return r.bad.length?'bad':[r.ok[0].code,r.ok[0].name,r.ok[0].qty,r.ok[0].avg]};
+  for(const s of['7203 トヨタ 100 2,400','7203\tトヨタ\t100株\t2,400円','7203,トヨタ,100,2400','7203, トヨタ, 100, 2,400','７２０３　トヨタ　１００　２４００'])A.deepEqual(g(s),['7203','トヨタ',100,2400],s);
+  A.deepEqual(g('aapl'),['AAPL','',null,null]);A.deepEqual(g('NVDA 1.5 $120.25'),['NVDA','',1.5,120.25]);
+  for(const s of['トヨタ 100','7203,1,000,2,400','7203 0 100'])A.equal(g(s),'bad',s);
+  A.equal(C.guessMarket('130A'),'JPX');A.equal(C.guessMarket('BRK.B'),'');A.equal(C.guessMarket('00700'),null);
+});
