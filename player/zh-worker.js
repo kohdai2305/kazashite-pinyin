@@ -72,7 +72,7 @@ async function decode(pcm,lang){
   for(let t=0;t<T;t++){
     let b=0,mx=-Infinity;for(let v=0,p=t*V;v<V;v++,p++)if(d[p]>mx){mx=d[p];b=v}
     // 先頭の4コマは言語・感情・音の種類などの印
-    if(b!==prev&&b!==0&&t>=4){const w=meta.tokens[b];if(!/^<\|.*\|>$/.test(w)&&w!=='<unk>'){let z=0;for(let v=0,p=t*V;v<V;v++,p++)z+=Math.exp(d[p]-mx);out.push({w,s:(t-4)*HOP,c:1/z})}}
+    if(b!==prev&&b!==0&&t>=4){const w=meta.tokens[b];if(!/^<\|.*\|>$/.test(w)&&w!=='<unk>'){let z=0;const near=[];for(let v=0,p=t*V;v<V;v++,p++){const e=Math.exp(d[p]-mx);z+=e;if(v&&e>.01)near.push([meta.tokens[v],e])}out.push({w,s:(t-4)*HOP,c:1/z,d:new Map(near.map(([a,e])=>[a,e/z]))})}}
     prev=b;
   }
   logits.dispose?.();
@@ -90,9 +90,10 @@ function speed(x,r){
   return o;
 }
 /** 何通りかの聞き取り結果を文字ごとに並べて、確信度つきの多数決を取る。句読点は最初の結果のものを使う */
+const add=(a,b)=>{for(const [w,c] of b)a.set(w,(a.get(w)||0)+c)};
 const MISS=.3; // 「そこに文字はない」という票の重み
 function vote(runs){
-  let sl=runs[0].map(k=>({v:new Map([[k.w,k.c]]),s:k.s,p:PUNC.test(k.w)}));
+  let sl=runs[0].map(k=>({v:new Map([[k.w,k.c]]),d:new Map(k.d),s:k.s,p:PUNC.test(k.w)}));
   runs.slice(1).forEach((run,ri)=>{
     const q=run.filter(k=>!PUNC.test(k.w)),A=sl.length,B=q.length,W=B+1,c=new Float64Array((A+1)*W).fill(1e9),bk=new Uint8Array((A+1)*W);c[0]=0;
     for(let i=0;i<=A;i++)for(let j=0;j<=B;j++){
@@ -104,13 +105,21 @@ function vote(runs){
     const o=[];
     for(let i=A,j=B;i||j;){
       const b=bk[i*W+j];
-      if(b===1){const a=sl[--i],k=q[--j];a.v.set(k.w,(a.v.get(k.w)||0)+k.c);o.push(a)}
+      if(b===1){const a=sl[--i],k=q[--j];add(a.v,[[k.w,k.c]]);add(a.d,k.d);o.push(a)}
       else if(b===2){const a=sl[--i];if(!a.p)a.v.set('',(a.v.get('')||0)+MISS);o.push(a)}
-      else{const k=q[--j];o.push({v:new Map([['',MISS*(ri+1)],[k.w,k.c]]),s:k.s})}
+      else{const k=q[--j];o.push({v:new Map([['',MISS*(ri+1)],[k.w,k.c]]),d:new Map(k.d),s:k.s})}
     }
     sl=o.reverse();
   });
-  return sl.map(a=>({w:[...a.v].reduce((x,y)=>y[1]>x[1]?y:x)[0],s:a.s})).filter(k=>k.w);
+  return sl.map(a=>{const w=[...a.v].reduce((x,y)=>y[1]>x[1]?y:x)[0];return {w,s:a.s,q:doubt(w,a.d)}}).filter(k=>k.w);
+}
+/** 自信のない字に、音の近い字の候補をつける。声調ちがいの取り違えは、正しい字がここに残っていることが多い */
+const HAN=/^[\u3400-\u9fff]$/;
+function doubt(w,d){
+  if(!HAN.test(w))return '';
+  let sum=0;for(const c of d.values())sum+=c;
+  if((d.get(w)||0)/sum>=.9)return '';
+  return [...d].filter(([x,c])=>x!==w&&HAN.test(x)&&c/sum>=.03).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]).join('');
 }
 const SPEEDS=[.88,1.12];
 const joinT=ts=>ts.filter(k=>!PUNC.test(k.w)).map(k=>k.w).join('').replace(/▁/g,' ').replace(/\s+/g,' ').trim();
@@ -121,7 +130,7 @@ function toLines(ts){
   for(const k of ts){
     if(PUNC.test(k.w)){if(cur){if(cur.n>=4)end();else cur.t+=' '}continue}
     if(cur&&(k.s-cur.last>.9||(cur.n>=8&&k.s-cur.last>.5)||cur.n>=22))end();
-    cur??={s:Math.max(0,k.s-.1),t:'',n:0};
+    cur??={s:Math.max(0,k.s-.1),t:'',n:0,q:[]};if(k.q)cur.q.push([k.w,k.q,cur.t.replace(/[▁\s]/g,'').length]);
     cur.t+=k.w;cur.n++;cur.last=k.s;cur.e=k.s+.4;
   }
   end();return out;
@@ -163,6 +172,9 @@ async function run({id,pcm,lang,trad}){
       const key=x=>x.replace(/\s/g,''),alt=[...new Set(runs.map(r=>joinT(r.filter(k=>k.s>=l.s&&k.s<l.e-.2))))].filter(a=>a&&key(a)!==key(l.t));
       const o={s:pos+l.s,e:Math.min(total,pos+l.e),t:trad?toTw(l.t):l.t};
       if(alt.length)o.alt=trad?alt.map(a=>toTw(a)):alt;
+      // 候補は [何文字目, 候補の字]。どの文に対するものかを q.t に残し、文を直したら使わない
+      const pos0=[...l.t].flatMap((c,i)=>/\s/.test(c)?[]:[i]),q=l.q.map(([w,c,n])=>[pos0[n],w,c]).filter(([i,w])=>l.t[i]===w);
+      if(q.length&&o.t.length===l.t.length)o.q={t:o.t,c:q.map(([i,,c])=>[i,trad?[...new Set(toTw(c))].filter(x=>x!==o.t[i]).join(''):c]).filter(x=>x[1])};
       lines.push(o);
     }
     pos+=Math.max(1,next);
