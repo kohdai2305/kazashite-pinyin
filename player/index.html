@@ -258,7 +258,7 @@ function open(t,play){
     if(play)au.play().catch(e=>{if(e.name==='NotSupportedError')toast('この形式は再生できません');else if(e.name==='NotAllowedError')toast('再生ボタンを押してください')});
   }else{au.pause();au.removeAttribute('src');au.load();toast('この曲は「ファイルから選ぶ」で選び直すと再生できます')}
   head();drawLyr();drawExp();drawJob();session();
-  if(t.file&&!t.lines&&!t.busy&&store.get('mp.ready','0')==='1'&&store.get('mp.auto','1')==='1')transcribe(t,store.get('mp.lang','auto'));
+  autoTr(t);
 }
 function head(){
   const t=cur;$('#nT').textContent=$('#mT').textContent=t.title||t.name;$('#nA').textContent=t.artist||'';
@@ -403,6 +403,8 @@ async function wake(on){try{if(on&&!lock){lock=await navigator.wakeLock.request(
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&job)wake(true)});
 function stopJob(){if(!job)return;wk?.postMessage({type:'cancel'});const t=job.t;delete t.busy;delete t.part;job=null;wake(false);if(t===cur){drawLyr();drawJob()}}
 function failJob(m){if(!job)return;const t=job.t;stopJob();t.fail=m;if(t===cur)drawJob()}
+/** 自動の文字起こし。ほかの曲の途中なら割り込まず、終わってから始める（done で呼び直す） */
+function autoTr(t){if(t&&!job&&t.file&&!t.lines&&!t.busy&&store.get('mp.ready','0')==='1'&&store.get('mp.auto','1')==='1')transcribe(t,store.get('mp.lang','auto'))}
 async function transcribe(t,lang){
   if(!t.file){toast('曲を選び直してください');return}
   if((t.dur||0)>1800&&!confirm(`${mmss(t.dur)} の長い音声です。時間がかかり、メモリ不足で止まることもあります。続けますか？`))return;
@@ -456,6 +458,7 @@ function onWk({data:m}){
   if(m.type==='done'){
     t.lines=t.part;delete t.part;delete t.busy;job=null;wake(false);save(t);
     if(t===cur){const y=$('#lyr').scrollTop;drawLyr();$('#lyr').scrollTop=y;tick();drawExp()}if(view==='lib')drawList();
+    autoTr(cur);
   }
   if(m.type==='error'){console.warn(m.message);failJob(/fetch|network|load/i.test(m.message)?'部品を読み込めませんでした。電波のよい場所で、もう一度試してください':'文字起こしに失敗しました。設定で精度を「標準」にするか、中国語の専用モデルをオフにして試してください');return}
   if(t===cur)drawJob();
