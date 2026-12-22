@@ -20,7 +20,7 @@ iPhone の「ファイル」アプリにある音声を再生しながら、文�
 - 解説は Claude API（キーと単語帳はクロード翻訳と共通）。キーがないときは依頼文をコピーして claude.ai で作り、返答を取り込む
 - `vendor/whisper/transformers.js` は @huggingface/transformers 4.3.2（Apache-2.0）と onnxruntime-web 1.31.1（MIT）の WASM 版を esbuild で1ファイルにまとめたもの。wasm 本体は `vendor/paddle/` と共用
 - `vendor/whisper/base/` は onnx-community/whisper-base（Apache-2.0）の int8 版。「高精度」を選んだときだけ Xenova/whisper-small を huggingface.co から読み込む
-- 中国語・広東語は `player/zh-worker.js` が SenseVoice で文字起こしする
+- 中国語・広東語は `player/zh-worker.js` が SenseVoice で文字起こしする。歌に強くするため、元の速さ・0.88倍・1.12倍の3通りで聞いて文字ごとに多数決を取る
 - `vendor/sensevoice/` は FunAudioLLM / Alibaba Group の SenseVoiceSmall（FunASR Model License、同梱の `MODEL_LICENSE`）。k2-fsa/sherpa-onnx が配布する int8 ONNX 版（2024-07-17）の重みを3つに分割し、語彙と正規化の値を `meta.json` に移したもの
 - `vendor/sensevoice/ort.wasm.min.mjs` は onnxruntime-web 1.31.1（MIT）、`opencc.js` は opencc-js 1.4.2（MIT/Apache-2.0）
 - `vendor/` や画面のファイル構成を変えたら `player/sw.js` の `NAME` の番号を上げる
