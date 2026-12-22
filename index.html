@@ -267,6 +267,7 @@ details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-
   <button data-t="tr"><b>文</b>翻訳</button>
   <button data-t="bk"><b>★</b>単語帳</button>
   <button data-t="ts"><b>✓</b>テスト</button>
+  <button id="toMusic"><b>♪</b>音楽</button>
   <button data-t="cf"><b>⚙</b>設定</button>
 </nav>
 </div>
@@ -298,12 +299,15 @@ let tab='';
 function show(t){
   if(t===tab)return;tab=t;store.set('kt.tab',t);
   $$('section.tab').forEach(s=>s.classList.toggle('on',s.id===t));
-  $$('nav button').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $$('nav [data-t]').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(t==='cam')camOn();else camOff();
   if(t==='bk')drawBook();
   if(t==='ts')nextCard();
 }
-$$('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+$$('nav [data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));
+$('#toMusic').onclick=()=>{location.href='player/'};
+// 音楽プレーヤーで単語帳が変わっていることがあるので、戻ってきたら読み直す
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 
 /* ===================== カメラ（端末内の文字認識・リアルタイム） ===================== */
 const v=$('#v'),frz=$('#frz'),stage=$('#stage'),view=$('#view');

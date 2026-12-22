@@ -10,3 +10,14 @@
 - `vendor/paddle/*.onnx` と `ppocr_keys_v1.txt` は PaddleOCR（Apache-2.0）の PP-OCRv4 中国語モデル（@gutenye/ocr-models 1.4.2 より）
 - `vendor/pinyin-pro.js` は pinyin-pro 3.29.5（MIT）
 - `vendor/anthropic.js` は @anthropic-ai/sdk 1.18.0（MIT）をブラウザ用に1ファイルにまとめたもの
+
+## 耳でクロード（`player/`）
+
+iPhone の「ファイル」アプリにある音声を再生しながら、文字起こしを同時に表示し、訳・解説を付ける音楽プレーヤー。
+
+- 音声はフォルダのファイルをそのまま再生する。設定でアプリ内への保存も選べる
+- 文字起こしは Whisper を端末内で実行し、音声は外部に送信しない。結果と解説は端末の IndexedDB に保存する
+- 解説は Claude API（キーと単語帳はクロード翻訳と共通）。キーがないときは依頼文をコピーして claude.ai で作り、返答を取り込む
+- `vendor/whisper/transformers.js` は @huggingface/transformers 4.3.2（Apache-2.0）と onnxruntime-web 1.31.1（MIT）の WASM 版を esbuild で1ファイルにまとめたもの。wasm 本体は `vendor/paddle/` と共用
+- `vendor/whisper/base/` は onnx-community/whisper-base（Apache-2.0）の int8 版。「高精度」を選んだときだけ Xenova/whisper-small を huggingface.co から読み込む
+- `vendor/` や画面のファイル構成を変えたら `player/sw.js` の `NAME` の番号を上げる
