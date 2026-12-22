@@ -77,11 +77,13 @@ function parse(ids,t0,len){
   // 書きかけの行、または次の行の開始時刻が出ていれば、そこから読み直す
   return {out,next:buf.length||s!==null?Math.max(end,1):len};
 }
-async function run({id,pcm,lang,name}){
+async function run({id,pcm,lang,name,zh}){
   await load(name);
   if(job!==id)return;
   if(lang==='auto'){post('stage',{id,text:'言語を判定中…'});lang=await detect(pcm)}
   if(job!==id)return;
+  // 中国語・広東語は専用の zh-worker.js に引き継ぐ
+  if(zh&&(lang==='zh'||lang==='yue')){self.postMessage({type:'handoff',id,lang,pcm},[pcm.buffer]);return}
   post('lang',{id,lang});
   const total=pcm.length/SR,floor=Math.max(.0008,rms(pcm)*.03);
   let pos=0,last='',same=0;

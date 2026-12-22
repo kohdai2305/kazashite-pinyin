@@ -1,0 +1,131 @@
+// 中国語・広東語の文字起こし（SenseVoice）。端末内で処理し、音声は外へ出ません。
+import * as ort from '../vendor/sensevoice/ort.wasm.min.mjs';
+import {Converter} from '../vendor/sensevoice/opencc.js';
+
+const SR=16000,WIN=16,HOP=.06; // 16秒ずつ読む（8〜24秒で比べて誤りがいちばん少なかった）。出力1コマは60ミリ秒
+const at=p=>new URL('../vendor/sensevoice/'+p,import.meta.url).href;
+ort.env.wasm.wasmPaths={mjs:new URL('../vendor/paddle/ort-wasm-simd-threaded.mjs',import.meta.url).href,wasm:new URL('../vendor/paddle/ort-wasm-simd-threaded.wasm',import.meta.url).href};
+ort.env.wasm.numThreads=1;
+const FILES=[['meta.json',3e5],['model.onnx',2e6],['model.0.bin',8e7],['model.1.bin',8e7],['model.2.bin',8e7]];
+const LANG={zh:3,yue:7},ITN=14;
+const toTw=Converter({from:'cn',to:'tw'});
+let session=null,meta=null,job=0;
+const post=(type,o={})=>self.postMessage({type,...o});
+
+async function load(){
+  if(session)return;
+  let got=0;const size=FILES.map(f=>f[1]),out={};
+  for(const [i,[f]] of FILES.entries()){
+    const r=await fetch(at(f));if(!r.ok)throw new Error('load '+f);
+    const n=+r.headers.get('content-length')||0,gz=r.headers.get('content-encoding');
+    if(n&&!gz)size[i]=n;
+    const total=size.reduce((a,b)=>a+b);
+    if(!n||gz||!r.body)out[f]=new Uint8Array(await r.arrayBuffer());
+    else{ // 大きさが分かるときは、最初から1つの領域に書き込んでメモリを節約する
+      const b=new Uint8Array(n),rd=r.body.getReader();let p=0;
+      for(;;){const {done,value}=await rd.read();if(done)break;b.set(value,p);p+=value.length;post('load',{got:Math.min(total,got+p),total})}
+      if(p!==n)throw new Error('load '+f);
+      out[f]=b;
+    }
+    got+=out[f].length;
+  }
+  meta=JSON.parse(new TextDecoder().decode(out['meta.json']));
+  session=await ort.InferenceSession.create(out['model.onnx'],{executionProviders:['wasm'],externalData:[0,1,2].map(k=>({path:`model.${k}.bin`,data:out[`model.${k}.bin`]}))});
+}
+
+/* ---------- 音の特徴量（Kaldi 互換の80次元メル） ---------- */
+const FL=400,FS=160,N=512,MEL=80;
+const ham=Float64Array.from({length:FL},(_,i)=>.54-.46*Math.cos(2*Math.PI*i/(FL-1)));
+const COS=Float64Array.from({length:N/2},(_,i)=>Math.cos(2*Math.PI*i/N)),SIN=Float64Array.from({length:N/2},(_,i)=>-Math.sin(2*Math.PI*i/N));
+const REV=Uint16Array.from({length:N},(_,i)=>{let r=0;for(let b=0;b<9;b++)r|=(i>>b&1)<<(8-b);return r});
+const BANK=(()=>{
+  const mel=f=>1127*Math.log(1+f/700),lo=mel(20),d=(mel(8000)-lo)/(MEL+1);
+  return Array.from({length:MEL},(_,m)=>{
+    const l=lo+m*d,c=l+d,r=c+d,w=[];let s=-1;
+    for(let k=0;k<N/2;k++){const x=mel(k*SR/N);if(x>l&&x<r){if(s<0)s=k;w.push(x<=c?(x-l)/d:(r-x)/d)}}
+    return [s,w];
+  });
+})();
+function features(pcm){
+  const T=pcm.length<FL?0:1+Math.floor((pcm.length-FL)/FS),fb=new Float32Array(T*MEL),re=new Float64Array(N),im=new Float64Array(N),x=new Float64Array(N);
+  for(let t=0;t<T;t++){
+    let mean=0;for(let i=0;i<FL;i++)mean+=pcm[t*FS+i];mean/=FL;
+    for(let i=0;i<FL;i++)x[i]=(pcm[t*FS+i]-mean)*32768;
+    for(let i=FL-1;i>0;i--)x[i]-=.97*x[i-1];
+    x[0]-=.97*x[0];
+    for(let i=0;i<N;i++){const j=REV[i];re[i]=j<FL?x[j]*ham[j]:0;im[i]=0}
+    for(let s=2;s<=N;s<<=1){const h=s>>1,q=N/s;for(let i=0;i<N;i+=s)for(let k=0;k<h;k++){const c=COS[k*q],n=SIN[k*q],a=i+k,b=a+h,u=re[b]*c-im[b]*n,v=re[b]*n+im[b]*c;re[b]=re[a]-u;im[b]=im[a]-v;re[a]+=u;im[a]+=v}}
+    for(let m=0;m<MEL;m++){const [s,w]=BANK[m];let e=0;for(let k=0;k<w.length;k++){const j=s+k;e+=w[k]*(re[j]*re[j]+im[j]*im[j])}fb[t*MEL+m]=Math.log(Math.max(e,1.1920929e-7))}
+  }
+  // 7コマをまとめ、6コマずつ進める
+  const L=T<7?0:Math.floor((T-7)/6)+1,D=MEL*7,o=new Float32Array(L*D);
+  for(let i=0;i<L;i++)for(let k=0;k<D;k++)o[i*D+k]=(fb[i*6*MEL+k]+meta.mean[k])*meta.std[k];
+  return {o,L,D};
+}
+
+/** 16秒以内の音声 → 時刻つきの文字の列 */
+async function decode(pcm,lang){
+  const {o,L,D}=features(pcm);if(!L)return [];
+  const i32=v=>new ort.Tensor('int32',Int32Array.of(v),[1]);
+  const {logits}=await session.run({x:new ort.Tensor('float32',o,[1,L,D]),x_length:i32(L),language:i32(LANG[lang]),text_norm:i32(ITN)});
+  const [,T,V]=logits.dims,d=logits.data,out=[];let prev=0;
+  for(let t=0;t<T;t++){
+    let b=0,mx=-Infinity;for(let v=0,p=t*V;v<V;v++,p++)if(d[p]>mx){mx=d[p];b=v}
+    // 先頭の4コマは言語・感情・音の種類などの印
+    if(b!==prev&&b!==0&&t>=4){const w=meta.tokens[b];if(!/^<\|.*\|>$/.test(w)&&w!=='<unk>')out.push({w,s:(t-4)*HOP})}
+    prev=b;
+  }
+  logits.dispose?.();
+  return out;
+}
+const PUNC=/^[▁\s]*[，。、！？；：,.!?;:]+$/,GHOST=/^(字幕|请不吝点赞|謝謝觀看|谢谢观看)/;
+/** 句読点・息つぎ・長さで、歌詞の1行に分ける */
+function toLines(ts){
+  const out=[];let cur=null;
+  const end=()=>{if(cur){cur.t=cur.t.replace(/▁/g,' ').replace(/\s+/g,' ').trim();if(/[\p{L}\p{N}]/u.test(cur.t))out.push(cur)}cur=null};
+  for(const k of ts){
+    if(PUNC.test(k.w)){if(cur){if(cur.n>=4)end();else cur.t+=' '}continue}
+    if(cur&&(k.s-cur.last>.9||(cur.n>=8&&k.s-cur.last>.5)||cur.n>=22))end();
+    cur??={s:Math.max(0,k.s-.1),t:'',n:0};
+    cur.t+=k.w;cur.n++;cur.last=k.s;cur.e=k.s+.4;
+  }
+  end();return out;
+}
+const rms=a=>{let s=0;for(let i=0;i<a.length;i+=4)s+=a[i]*a[i];return Math.sqrt(s/(a.length/4||1))};
+async function run({id,pcm,lang,trad}){
+  await load();if(job!==id)return;
+  post('lang',{id,lang});
+  const total=pcm.length/SR,floor=Math.max(.0008,rms(pcm)*.03);
+  let pos=0,last='',same=0;
+  while(pos<total-.3){
+    if(job!==id)return;
+    const a=Math.floor(pos*SR),w=pcm.subarray(a,a+WIN*SR),len=w.length/SR,tail=pos+len>=total-.01;
+    let next=len,ts=rms(w)>floor?await decode(w,lang):[];
+    if(!tail&&ts.length){
+      // ことばの途中で切らないよう、後半でいちばん長い切れ目まで戻って次を読む
+      const v=ts.filter(k=>!PUNC.test(k.w));let best=0;
+      for(let i=1;i<=v.length;i++){
+        const s=v[i-1].s,e=v[i]?.s??len,g=e-s;
+        if(s>len*.5&&g>best){best=g;next=v[i]?Math.max(s+.2,e-.25):Math.min(len,s+1)}
+      }
+      ts=ts.filter(k=>k.s<next);
+    }
+    const lines=[],ls=toLines(ts);
+    ls.forEach((l,i)=>{if(ls[i+1])l.e=Math.min(l.e,ls[i+1].s)});
+    for(const l of ls){
+      if(GHOST.test(l.t))continue;
+      same=l.t===last?same+1:0;last=l.t;
+      if(same<4)lines.push({s:pos+l.s,e:Math.min(total,pos+l.e),t:trad?toTw(l.t):l.t});
+    }
+    pos+=Math.max(1,next);
+    post('part',{id,lines,done:Math.min(1,pos/total)});
+    await new Promise(r=>setTimeout(r));
+  }
+  post('done',{id});
+}
+let chain=Promise.resolve();
+self.onmessage=({data})=>{
+  if(data.type==='cancel'){job=0;return}
+  job=data.id;
+  chain=chain.then(()=>job===data.id&&run(data)).catch(e=>{console.error(e);post('error',{id:data.id,message:String(e?.message||e)})});
+};

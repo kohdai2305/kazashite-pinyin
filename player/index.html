@@ -144,6 +144,8 @@ dialog .btn{width:100%;margin-top:8px}
         <p class="small mute">この端末の中で処理します。音声が外へ送られることはありません。</p>
         <label class="row">精度 <select id="cModel"><option value="base">標準（初回 約95MB）</option><option value="small">高精度・遅い（初回 約270MB）</option></select></label>
         <p class="small mute" style="margin-top:6px">高精度は歌に強めですが、機種によってはメモリ不足で画面が読み直されることがあります。そのときは標準に戻してください。</p>
+        <label class="row"><input type="checkbox" id="cZh"> 中国語は専用モデルを使う（おすすめ・初回 約240MB）</label>
+        <p class="small mute">中国語と広東語の聞き取りがとても正確になります。オフにすると、上の「精度」のモデルを使います。</p>
         <label class="row"><input type="checkbox" id="cAuto"> 曲を開いたら自動で文字起こしする</label>
       </div>
       <div class="card"><h2>曲の保存</h2>
@@ -255,7 +257,7 @@ function open(t,play){
     if(play)au.play().catch(e=>{if(e.name==='NotSupportedError')toast('この形式は再生できません');else if(e.name==='NotAllowedError')toast('再生ボタンを押してください')});
   }else{au.pause();au.removeAttribute('src');au.load();toast('この曲は「ファイルから選ぶ」で選び直すと再生できます')}
   head();drawLyr();drawExp();drawJob();session();
-  if(t.file&&!t.lines&&!t.busy&&store.get('mp.ready','0')==='1'&&store.get('mp.auto','1')==='1')transcribe(t);
+  if(t.file&&!t.lines&&!t.busy&&store.get('mp.ready','0')==='1'&&store.get('mp.auto','1')==='1')transcribe(t,store.get('mp.lang','auto'));
 }
 function head(){
   const t=cur;$('#nT').textContent=$('#mT').textContent=t.title||t.name;$('#nA').textContent=t.artist||'';
@@ -306,9 +308,9 @@ function drawLyr(){
   const ls=linesOf(t),has=ls.length>0;$('#tool').hidden=!has||pane!=='lyr';
   if(has){$('#lyr').innerHTML=ls.map(lnHTML).join('')+(t.lines&&!t.ex&&!t.ebusy?'<div class="card" style="text-align:center"><p>訳と解説を付けると、行ごとの意味も一緒に表示されます。</p><button class="btn pri" id="goEx">解説を作る</button></div>':'');const g=$('#goEx');if(g)g.onclick=()=>setPane('exp');return}
   if(t.busy){$('#lyr').innerHTML='<div class="empty">できた行から順に表示します。</div>';return}
-  if(t.lines){$('#lyr').innerHTML='<div class="empty">ことばを聞き取れませんでした。<br>歌のない曲か、伴奏が大きい可能性があります。</div><div class="card" style="text-align:center">'+langSel('auto')+'<br><button class="btn pri" id="goTr" style="margin-top:10px">もう一度文字起こし</button></div>'}
-  else $('#lyr').innerHTML=t.file?`<div class="card" style="text-align:center"><h2>文字起こし</h2><p class="small mute">再生しながら、できた行から表示します。${store.get('mp.ready','0')==='1'?'':`初回だけ、約${store.get('mp.model','base')==='small'?270:95}MB の部品を読み込みます（Wi-Fi 推奨）。`}</p>${langSel('auto')}<br><button class="btn pri" id="goTr" style="margin-top:10px">文字起こしを始める</button></div>`:'<div class="empty">一覧の「ファイルから選ぶ」で曲を選び直してください。</div>';
-  const g=$('#goTr');if(g)g.onclick=()=>transcribe(t,$('#lang').value);
+  if(t.lines){$('#lyr').innerHTML='<div class="empty">ことばを聞き取れませんでした。<br>歌のない曲か、伴奏が大きい可能性があります。</div><div class="card" style="text-align:center">'+langSel(store.get('mp.lang','auto'))+'<br><button class="btn pri" id="goTr" style="margin-top:10px">もう一度文字起こし</button></div>'}
+  else $('#lyr').innerHTML=t.file?`<div class="card" style="text-align:center"><h2>文字起こし</h2><p class="small mute">再生しながら、できた行から表示します。${store.get('mp.ready','0')==='1'?'':`初回だけ、約${store.get('mp.model','base')==='small'?270:95}MB の部品を読み込みます（Wi-Fi 推奨）。`}</p>${langSel(store.get('mp.lang','auto'))}<br><button class="btn pri" id="goTr" style="margin-top:10px">文字起こしを始める</button></div>`:'<div class="empty">一覧の「ファイルから選ぶ」で曲を選び直してください。</div>';
+  const g=$('#goTr');if(g)g.onclick=()=>{const l=$('#lang').value;store.set('mp.lang',l);transcribe(t,l)};
 }
 let active=-1,follow=0; // follow: この時刻までは手動スクロールを優先
 for(const ev of ['touchmove','wheel'])$('#lyr').addEventListener(ev,()=>{follow=Date.now()+4000},{passive:true});
@@ -404,20 +406,33 @@ async function transcribe(t,lang){
     pcm=new Float32Array(b.length);const n=b.numberOfChannels;
     for(let c=0;c<n;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)pcm[i]+=d[i]/n}
   }catch(e){console.warn(e);if(job?.id===id)failJob('この音声は読み込めませんでした（保護された曲や未対応の形式の可能性があります）');return}
+  begin(id,pcm,lang||'auto',name);
+}
+const isZh=l=>l==='zh'||l==='yue';
+function useZh(l){
+  if(!isZh(l)||store.get('mp.zh','1')!=='1')return false;
+  if(store.get('mp.zhReady','0')==='1'||confirm('中国語を正確に聞き取る専用の部品（約240MB・初回のみ）を読み込みます。Wi-Fi がおすすめです。\n\n「キャンセル」を押すと、今までのモデルで文字起こしします。'))return true;
+  store.set('mp.zh','0');$('#cZh').checked=false;return false;
+}
+/** 言語に合うモデルを起動する。メモリを空けるため、もう片方は止める */
+function begin(id,pcm,lang,name){
+  const zh=useZh(lang),file=zh?'zh-worker.js':'transcribe-worker.js',t=job.t;
+  if(wk&&wk.file!==file){wk.terminate();wk=null}
   if(!wk){
-    wk=new Worker('transcribe-worker.js',{type:'module'});
-    wk.onerror=e=>{console.warn(e.message);wk=null;failJob('文字起こしを起動できませんでした。電波を確認して、もう一度試してください')};
-    wk.onmessage=onWk;
+    const w=wk=new Worker(file,{type:'module'});w.file=file;
+    w.onerror=e=>{console.warn(e.message);if(wk!==w)return;wk=null;failJob('文字起こしを起動できませんでした。電波を確認して、もう一度試してください')};
+    w.onmessage=e=>{if(wk===w)onWk(e)};
   }
   t.busy={text:'文字起こしの準備中…'};if(t===cur)drawJob();
-  wk.postMessage({type:'run',id,pcm,lang:lang||'auto',name},[pcm.buffer]);
+  wk.postMessage({type:'run',id,pcm,lang,name,zh:lang==='auto'&&store.get('mp.zh','1')==='1',trad:trad()},[pcm.buffer]);
 }
 function onWk({data:m}){
   if(!job)return;const t=job.t;
   if(m.type==='load'){t.busy={text:`部品を読み込み中… ${Math.round(m.got/1e6)} / ${Math.round(m.total/1e6)} MB（初回のみ）`,p:m.got/m.total};if(t===cur)drawJob();return}
   if(m.id!==job.id)return;
   if(m.type==='stage')t.busy={text:m.text};
-  if(m.type==='lang'){store.set('mp.ready','1');t.lang=m.lang;t.busy={text:`文字起こし中…（${LANG[m.lang]}）`,p:0}}
+  if(m.type==='handoff'){store.set('mp.ready','1');begin(m.id,m.pcm,m.lang,store.get('mp.model','base'));return}
+  if(m.type==='lang'){store.set('mp.ready','1');if(wk.file==='zh-worker.js')store.set('mp.zhReady','1');t.lang=m.lang;t.busy={text:`文字起こし中…（${LANG[m.lang]}）`,p:0}}
   if(m.type==='part'){
     t.busy={text:`文字起こし中…（${LANG[t.lang]}）${Math.round(m.done*100)}%`,p:m.done};
     if(m.lines.length){
@@ -430,7 +445,7 @@ function onWk({data:m}){
     t.lines=t.part;delete t.part;delete t.busy;job=null;wake(false);save(t);
     if(t===cur){const y=$('#lyr').scrollTop;drawLyr();$('#lyr').scrollTop=y;tick();drawExp()}if(view==='lib')drawList();
   }
-  if(m.type==='error'){console.warn(m.message);failJob(/fetch|network|load/i.test(m.message)?'部品を読み込めませんでした。電波のよい場所で、もう一度試してください':'文字起こしに失敗しました。設定で精度を「標準」にして試してください');return}
+  if(m.type==='error'){console.warn(m.message);failJob(/fetch|network|load/i.test(m.message)?'部品を読み込めませんでした。電波のよい場所で、もう一度試してください':'文字起こしに失敗しました。設定で精度を「標準」にするか、中国語の専用モデルをオフにして試してください');return}
   if(t===cur)drawJob();
 }
 
@@ -547,7 +562,7 @@ $('#exp').addEventListener('click',e=>{
 
 /* ===================== 設定 ===================== */
 const bind=(s,k,d)=>{const e=$(s);if(e.type==='checkbox'){e.checked=store.get(k,d)==='1';e.onchange=()=>store.set(k,e.checked?'1':'0')}else{e.value=store.get(k,d);e.onchange=()=>store.set(k,e.value)}};
-bind('#cAuto','mp.auto','1');bind('#model','kt.model','claude-opus-5-5');
+bind('#cAuto','mp.auto','1');bind('#cZh','mp.zh','1');bind('#model','kt.model','claude-opus-5-5');
 $('#cModel').value=store.get('mp.model','base');$('#cModel').onchange=()=>{store.set('mp.model',$('#cModel').value);store.set('mp.ready','0')};
 $('#cKeep').checked=store.get('mp.keep','0')==='1';
 $('#cKeep').onchange=async()=>{
