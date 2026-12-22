@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>株でクロード</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#131722">
+<style>
+:root{--bg:#131722;--gap:#2a2e39;--fg:#d1d4dc;--mute:#8b90a0;--line:#2a2e39;--hover:#2a2e39;--in:#1e222d;--ac:#4c82fb;--up:#22ab94;--dn:#f0525f;--cl:#d97757;--grid:#1e222d}
+[data-theme=light]{--bg:#fff;--gap:#e0e3eb;--fg:#131722;--mute:#646873;--line:#e0e3eb;--hover:#f0f3fa;--in:#f5f6fa;--ac:#2456d6;--up:#067a68;--dn:#d12f3f;--cl:#b4532f;--grid:#f0f3fa}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--gap);color:var(--fg);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;display:grid;gap:4px;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+ grid-template:42px minmax(0,1fr) auto/46px minmax(0,1fr) 340px 52px;grid-template-areas:"top top top top" "tools chart side rail" "tools acct side rail"}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;border-radius:5px;padding:5px 9px;white-space:nowrap}
+button:hover{background:var(--hover)}button.on{color:var(--ac)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+input,select,textarea{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+#top,#tools,#chartBox,#side,#rail,#acct{background:var(--bg);min-width:0;min-height:0}
+#top{grid-area:top;display:flex;align-items:center;gap:2px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}#top i{width:1px;height:20px;background:var(--line);flex:none;margin:0 4px}
+#symBtn{font-weight:700;font-size:14px}#top select{width:auto;border:0;background:var(--bg);padding:5px}.push{margin-left:auto}
+#tools{grid-area:tools;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px}
+#tools button,#rail button{width:40px;height:40px;padding:0;display:grid;place-items:center}
+#tools button.on{background:var(--hover)}#tools hr{width:24px;border:0;border-top:1px solid var(--line);margin:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#chartBox{grid-area:chart;position:relative;overflow:hidden}#chart{position:absolute;inset:0}
+#legend{position:absolute;left:10px;top:8px;z-index:3;pointer-events:none;font-variant-numeric:tabular-nums;max-width:calc(100% - 90px)}
+#legend>.r,#legend>.r *{text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 5px var(--bg)}#legend .demo{text-shadow:none}#legend b{font-size:15px}#legend .r{display:flex;flex-wrap:wrap;gap:0 9px}#legend button{pointer-events:auto;padding:0 7px;border:1px solid var(--line);background:var(--bg)}
+.demo{color:#131722;background:#f2b84b;border-radius:4px;padding:0 6px;font-weight:700}
+.quick{display:flex;gap:6px;margin:5px 0}#legend .quick button{padding:3px 12px;text-align:left;line-height:1.35;border-color:currentColor}
+.up{color:var(--up)}.dn{color:var(--dn)}.mute{color:var(--mute)}.small{font-size:12px}
+#msg{position:absolute;inset:auto 0 45%;text-align:center;z-index:2;pointer-events:none;padding:0 20px;color:var(--mute)}
+#side{grid-area:side;display:flex;flex-direction:column}#rail{grid-area:rail;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:6px}
+#rail button{height:46px;font-size:10px;align-content:center;color:var(--mute)}#rail button.on{color:var(--ac)}
+.pane{display:flex;flex-direction:column;min-height:0;flex:1}.pane>header{display:flex;align-items:center;gap:6px;padding:8px 12px;font-weight:700;border-bottom:1px solid var(--line)}
+.scroll{overflow-y:auto;flex:1;min-height:0}.pad{padding:12px}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) auto 66px 28px;gap:8px;align-items:center;padding:0 4px 0 12px;font-variant-numeric:tabular-nums}
+.wrow:hover,.wrow.on{background:var(--hover)}.wrow .n{text-align:left;padding:7px 0;overflow:hidden;text-overflow:ellipsis}.wrow .n small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis}.wrow span{text-align:right}.wrow .x{padding:4px;color:var(--mute)}
+.seg{display:flex;gap:4px;background:var(--in);padding:3px;border-radius:8px}.seg button{flex:1}.seg button.on{background:var(--hover);color:var(--fg);font-weight:700;box-shadow:0 0 0 1px var(--line)}
+form.t{display:grid;gap:10px}form.t label{display:grid;gap:3px;color:var(--mute);font-size:12px}form.t input,form.t select{color:var(--fg);font-size:14px}
+.main{background:var(--ac);color:#fff;font-weight:700;padding:10px}.main:hover{background:var(--ac);filter:brightness(1.1)}.main.buy{background:var(--up)}.main.sell{background:var(--dn)}[data-theme=dark] .main{color:#0c0f17}
+.kv{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.news{display:block;padding:10px 12px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}a.news:hover{background:var(--hover)}.news small{color:var(--mute);display:block}
+#acct{grid-area:acct;display:flex;flex-direction:column;height:200px}#acct.min{height:36px}#acct>header{display:flex;align-items:center;padding:2px 6px;gap:2px;overflow-x:auto;flex:none}
+#acct.min .scroll{display:none}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:5px 10px;text-align:right;white-space:nowrap;border-top:1px solid var(--line)}th{color:var(--mute);font-weight:400}th:first-child,td:first-child{text-align:left}
+#log{display:flex;flex-direction:column;gap:12px}.me{align-self:flex-end;background:var(--hover);border-radius:12px;padding:8px 12px;max-width:88%;white-space:pre-wrap}.ai{overflow-wrap:anywhere;border-left:2px solid var(--cl);padding-left:10px}
+.ai p,.ai ul{margin:0 0 8px}.ai ul{padding-left:18px}.ai h4{margin:8px 0 3px}.ai a{color:var(--ac)}.st{color:var(--cl)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px}.chips button{border:1px solid var(--line);border-radius:14px;padding:3px 10px}
+#ask{display:flex;gap:6px;padding:0 12px 8px}#ask textarea{resize:none;height:42px;font-size:14px}#ask button{background:var(--cl);color:#131722;font-weight:700}[data-theme=light] #ask button{color:#fff}
+dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:0;width:min(520px,calc(100vw - 24px));max-height:82dvh}dialog::backdrop{background:#0009}
+dialog>header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-weight:700;font-size:15px;border-bottom:1px solid var(--line)}
+.res{display:flex;width:100%;gap:10px;padding:9px 16px;border-radius:0;text-align:left}.res b{min-width:70px}.res span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.chk{display:flex!important;grid-auto-flow:column;align-items:center;gap:8px;padding:6px 0;color:var(--fg)!important;font-size:13px!important}.chk input{width:auto}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:99;max-width:90vw}
+@media(max-width:860px){
+ body{grid-template:44px minmax(0,1fr) auto/42px minmax(0,1fr);grid-template-areas:"top top" "tools chart" "rail rail"}
+ #setBtn{position:sticky;right:-6px;background:var(--bg);border-radius:0}
+ #rail{flex-direction:row;justify-content:space-around;padding:2px 0 env(safe-area-inset-bottom)}#rail button{flex:1}
+ body:not([data-tab=chart]){grid-template:44px minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "side" "rail"}
+ body[data-tab=order]{grid-template:44px minmax(0,1fr) auto auto/minmax(0,1fr);grid-template-areas:"top" "side" "acct" "rail"}
+ body:not([data-tab=chart]) :is(#tools,#chartBox),body[data-tab=chart] #side,body:not([data-tab=order]) #acct{display:none}
+ #acct{max-height:32dvh;height:auto}#acct .scroll{overflow-x:auto}#acctMin{display:none}#tools button{width:36px;height:36px}input,select,textarea,form.t input,form.t select,#ask textarea{font-size:16px}
+}
+@media(min-width:861px){.mob{display:none!important}}
+</style>
+</head>
+<body data-tab="watch">
+<div id="top">
+  <button id="symBtn" title="銘柄を検索 (/)"></button><i></i><div id="ivs" style="display:flex"></div><i></i>
+  <select id="ctype" aria-label="チャートの種類"><option value="candle">ローソク足</option><option value="bar">バー</option><option value="line">ライン</option><option value="area">エリア</option></select><i></i>
+  <button id="indBtn">インジケーター</button><button id="aiBtn" class="st">クロードで分析</button>
+  <button id="themeBtn" class="push">明暗</button><button id="setBtn">設定</button>
+</div>
+<div id="tools" role="toolbar" aria-label="描画ツール"></div>
+<div id="chartBox"><div id="chart"></div><div id="legend"></div><div id="msg"></div></div>
+<div id="side">
+  <section class="pane" data-p="watch"><header>ウォッチリスト<button class="push" id="addSym">＋ 追加</button></header><div class="scroll" id="watch"></div></section>
+  <section class="pane" data-p="order"><header>注文<span class="mute small">模擬取引</span></header><div class="scroll pad" id="orderPane">
+    <form class="t" id="oForm"><div class="kv"><b id="oSym"></b><b id="oLast"></b></div>
+      <div class="seg" id="oSide"><button type="button" data-v="buy">買い</button><button type="button" data-v="sell">売り</button></div>
+      <label>注文方法<select id="oType"><option value="market">成行</option><option value="limit">指値</option><option value="stop">逆指値</option></select></label>
+      <label id="oPriceL">価格<input id="oPrice" type="number" step="any" min="0" inputmode="decimal"></label>
+      <label>数量（株）<input id="oQty" type="number" min="1" step="1" value="100" inputmode="numeric"></label>
+      <div class="kv"><span class="mute">概算代金</span><span id="oCost"></span></div><div class="kv"><span class="mute">買付余力</span><span id="oCash"></span></div><div class="kv"><span class="mute">売却可能数</span><span id="oHave"></span></div>
+      <button class="main" id="oGo"></button><p class="mute small" style="margin:0">実際の注文は出ません。手数料・税金・板の厚みは計算に入りません。指値と逆指値は、アプリを開いていて価格を取得している間だけ約定を判定します。</p></form></div></section>
+  <section class="pane" data-p="news"><header>ニュース<button class="push" id="newsRe">更新</button></header><div class="scroll" id="news"></div></section>
+  <section class="pane" data-p="ai"><header>クロード<span id="aiSym" class="mute small"></span><button class="push" id="aiNew">新しい会話</button></header>
+    <div class="scroll pad" id="aiScroll"><div id="log" aria-live="polite"></div></div><div class="chips" id="chips"></div>
+    <form id="ask"><textarea id="q" placeholder="この銘柄について聞く" aria-label="クロードへの質問"></textarea><button id="send">送る</button></form>
+    <p class="mute small" style="margin:0 12px 8px">分析は間違うことがあり、投資助言ではありません。</p></section>
+</div>
+<nav id="rail"></nav>
+<div id="acct"><header id="acctTabs"></header><div class="scroll" id="acctBody"></div></div>
+<dialog id="symDlg"><header>銘柄を検索<button data-x>閉じる</button></header><div class="pad"><input id="symQ" placeholder="銘柄名・コード（例: AAPL、7203）" autocomplete="off" aria-label="銘柄を検索"></div><div id="symRes" style="padding-bottom:10px"></div></dialog>
+<dialog id="indDlg"><header>インジケーター<button data-x>閉じる</button></header><form class="t pad" id="indList"></form></dialog>
+<dialog id="setDlg"><header>設定<button data-x>閉じる</button></header><form class="t pad" method="dialog">
+  <p class="small mute" style="margin:0">キーはこの端末の中だけに保存し、それぞれの提供元にだけ送ります。</p>
+  <label>Claude API キー（クロード翻訳と共通）<input id="kClaude" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+  <label>モデル<select id="kModel"><option value="claude-opus-5-6">Claude Opus 5.6（おすすめ）</option><option value="claude-sonnet-5-6">Claude Sonnet 5.6（中くらい）</option><option value="claude-haiku-5-5">Claude Haiku 5.5（速くて安い）</option></select></label>
+  <label class="chk"><input id="kWeb" type="checkbox">会話でウェブ検索を使う（検索料金が別にかかります）</label>
+  <label>Twelve Data API キー（実際の株価）<input id="kTd" type="password" autocomplete="off"></label>
+  <label>Finnhub API キー（米国株のニュース）<input id="kFh" type="password" autocomplete="off"></label>
+  <label class="chk"><input id="kRed" type="checkbox">上昇を赤、下落を緑にする（日本式）</label>
+  <button class="main" id="kSave" value="ok">保存</button>
+  <button type="button" id="resetBook" class="dn">模擬取引の口座を最初からやり直す</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="../vendor/lightweight-charts.js"></script><script src="../vendor/anthropic.js"></script><script src="core.js"></script><script src="app.js"></script>
+</body>
+</html>

@@ -24,3 +24,15 @@ iPhone の「ファイル」アプリにある音声を再生しながら、文�
 - `vendor/sensevoice/` は FunAudioLLM / Alibaba Group の SenseVoiceSmall（FunASR Model License、同梱の `MODEL_LICENSE`）。k2-fsa/sherpa-onnx が配布する int8 ONNX 版（2024-07-17）の重みを3つに分割し、語彙と正規化の値を `meta.json` に移したもの
 - `vendor/sensevoice/ort.wasm.min.mjs` は onnxruntime-web 1.31.1（MIT）、`opencc.js` は opencc-js 1.4.2（MIT/Apache-2.0）
 - `vendor/` や画面のファイル構成を変えたら `player/sw.js` の `NAME` の番号を上げる
+
+## 株でクロード（`trade/`）
+
+チャート・ニュース・模擬取引・Claude の分析を1つの画面にまとめた Web アプリ。
+
+- キーがなくても、架空の会社のデモ相場で全体を試せる（Claude の分析だけは Anthropic API キーが必要。クロード翻訳と共通）
+- 実際の株価は Twelve Data、米国株のニュースは Finnhub から、利用者が設定に入れた自分のキーで直接取得する。対象の市場と遅延は各社のプランによる
+- 取引は模擬だけで、実際の注文は出ない。現物のみ、手数料・税金は計算しない。指値と逆指値はアプリを開いている間だけ約定を判定する
+- 分析を頼むと、表示中の四本値・指標・ニュース見出し・模擬取引の保有が api.anthropic.com に送られる
+- キー・線・模擬取引の記録は端末の localStorage にだけ保存する
+- `core.js` は指標・デモ相場・模擬取引の計算。テストは `node --test trade/core.test.js`
+- `vendor/lightweight-charts.js` は TradingView の Lightweight Charts 5.4.0（Apache-2.0）。ライセンスの条件なのでチャート左下のロゴは消さない
