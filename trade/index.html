@@ -38,7 +38,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .pane{display:flex;flex-direction:column;min-height:0;flex:1}.pane>header{display:flex;align-items:center;gap:6px;padding:8px 12px;font-weight:700;border-bottom:1px solid var(--line)}
 .scroll{overflow-y:auto;flex:1;min-height:0}.pad{padding:12px}
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) auto 66px 28px;gap:8px;align-items:center;padding:0 4px 0 12px;font-variant-numeric:tabular-nums}
-.wrow:hover,.wrow.on{background:var(--hover)}.wrow .n{text-align:left;padding:7px 0;overflow:hidden;text-overflow:ellipsis}.wrow .n small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis}.wrow span{text-align:right}.wrow .x{padding:4px;color:var(--mute)}
+.wrow:hover,.wrow.on{background:var(--hover)}.wrow .n{text-align:left;padding:7px 0;overflow:hidden;text-overflow:ellipsis}.wrow .n span{text-align:left}.wrow .n{white-space:nowrap}.wrow .n small{display:block;color:var(--mute);overflow:hidden;text-overflow:ellipsis}.wrow span{text-align:right}.wrow .x{padding:4px;color:var(--mute)}
+.wh{display:flex;align-items:center;gap:6px;padding:8px 4px 4px 12px;border-top:1px solid var(--line)}.wh:first-child{border-top:0}.wsum{padding:0 12px 6px;margin:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seg{display:flex;gap:4px;background:var(--in);padding:3px;border-radius:8px}.seg button{flex:1}.seg button.on{background:var(--hover);color:var(--fg);font-weight:700;box-shadow:0 0 0 1px var(--line)}
 form.t{display:grid;gap:10px}form.t label{display:grid;gap:3px;color:var(--mute);font-size:12px}form.t input,form.t select{color:var(--fg);font-size:14px}
 .main{background:var(--ac);color:#fff;font-weight:700;padding:10px}.main:hover{background:var(--ac);filter:brightness(1.1)}.main.buy{background:var(--up)}.main.sell{background:var(--dn)}[data-theme=dark] .main{color:#0c0f17}
@@ -77,7 +78,7 @@ dialog>header{display:flex;justify-content:space-between;align-items:center;padd
 <div id="tools" role="toolbar" aria-label="描画ツール"></div>
 <div id="chartBox"><div id="chart"></div><div id="legend"></div><div id="msg"></div></div>
 <div id="side">
-  <section class="pane" data-p="watch"><header>ウォッチリスト<button class="push" id="addSym">＋ 追加</button></header><div class="scroll" id="watch"></div></section>
+  <section class="pane" data-p="watch"><header>登録した株<button class="push" id="bulkBtn">まとめて登録</button><button id="addSym">＋ 追加</button></header><div class="scroll" id="watch"></div></section>
   <section class="pane" data-p="order"><header>注文<span class="mute small">模擬取引</span></header><div class="scroll pad" id="orderPane">
     <form class="t" id="oForm"><div class="kv"><b id="oSym"></b><b id="oLast"></b></div>
       <div class="seg" id="oSide"><button type="button" data-v="buy">買い</button><button type="button" data-v="sell">売り</button></div>
@@ -94,7 +95,16 @@ dialog>header{display:flex;justify-content:space-between;align-items:center;padd
 </div>
 <nav id="rail"></nav>
 <div id="acct"><header id="acctTabs"></header><div class="scroll" id="acctBody"></div></div>
-<dialog id="symDlg"><header>銘柄を検索<button data-x>閉じる</button></header><div class="pad"><input id="symQ" placeholder="銘柄名・コード（例: AAPL、7203）" autocomplete="off" aria-label="銘柄を検索"></div><div id="symRes" style="padding-bottom:10px"></div></dialog>
+<dialog id="symDlg"><header>銘柄を検索<button data-x>閉じる</button></header><div class="pad"><input id="symQ" placeholder="銘柄名・コード（例: AAPL、7203）" autocomplete="off" aria-label="銘柄を検索"><p class="mute small" style="margin:8px 0 3px">選んだ銘柄の登録先</p><div class="seg" id="addTo"></div></div><div id="symRes" style="padding-bottom:10px"></div></dialog>
+<dialog id="editDlg"><header><span id="eTitle"></span><button data-x>閉じる</button></header><form class="t pad" id="editForm">
+  <label>名前<input id="eName" autocomplete="off"></label><label>登録先<select id="eGroup"></select></label>
+  <div id="eHold" class="two"><label>持っている株数<input id="eQty" type="number" min="0.000001" step="any" inputmode="decimal"></label><label>平均取得単価<input id="eAvg" type="number" min="0.000001" step="any" inputmode="decimal"></label></div>
+  <button class="main">保存</button><button type="button" id="eDel" class="dn">一覧から外す</button></form></dialog>
+<dialog id="bulkDlg"><header>まとめて登録<button data-x>閉じる</button></header><form class="t pad" id="bulkForm">
+  <label>登録先<select id="bGroup"></select></label><label>市場<select id="bMarket"></select></label>
+  <label>1行に1銘柄: コード 名前 株数 取得単価（コード以外は省けます）<textarea id="bText" rows="7" placeholder="7203 トヨタ自動車 100 2400&#10;AAPL 10 180.5"></textarea></label>
+  <p id="bMsg" class="dn small" style="margin:0" role="status"></p><button class="main">登録する</button></form></dialog>
+<dialog id="peerDlg"><header>周辺株の候補<button data-x>閉じる</button></header><div class="t pad"><div id="peerList"></div><p class="mute small">クロードの知識から出した候補です。コードと会社名を確かめてから使ってください。</p><button class="main" id="peerAdd" style="width:100%">選んだ株を追加</button></div></dialog>
 <dialog id="indDlg"><header>インジケーター<button data-x>閉じる</button></header><form class="t pad" id="indList"></form></dialog>
 <dialog id="setDlg"><header>設定<button data-x>閉じる</button></header><form class="t pad" method="dialog">
   <p class="small mute" style="margin:0">キーはこの端末の中だけに保存し、それぞれの提供元にだけ送ります。</p>
