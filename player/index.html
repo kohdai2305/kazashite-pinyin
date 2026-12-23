@@ -196,7 +196,7 @@ const trad=()=>store.get('kz.lang','chi_sim')==='chi_tra';
 /* ===================== 保存（IndexedDB） ===================== */
 const dbp=new Promise((ok,ng)=>{const r=indexedDB.open('mimi',1);r.onupgradeneeded=()=>{r.result.createObjectStore('tracks',{keyPath:'id'});r.result.createObjectStore('files')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
 const db=async(st,mode,fn)=>{const d=await dbp;return new Promise((ok,ng)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>ng(t.error)})};
-const META=['id','name','title','artist','dur','added','lang','lines','ex'];
+const META=['id','fp','name','title','artist','dur','added','lang','lines','ex'];
 const save=t=>db('tracks','readwrite',s=>s.put(Object.fromEntries(META.filter(k=>t[k]!==undefined).map(k=>[k,t[k]])))).catch(e=>{console.warn(e);toast('保存できませんでした。端末の空き容量を確認してください')});
 
 /* ===================== 曲の一覧 ===================== */
@@ -208,15 +208,45 @@ const sortT=()=>tracks.sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:tru
 async function setTags(t){
   try{const g=await readTags(t.file);if(g.title)t.title=g.title;if(g.artist)t.artist=g.artist;if(g.art&&!t.art)t.art=URL.createObjectURL(g.art)}catch(e){console.warn('tags',e)}
 }
-async function addFiles(fs){
+/** 中身の指紋。全体に散らした16か所（各32KB）と大きさから作る。名前が違うコピーも同じ値になる */
+async function print(f){
+  const K=32768,N=16,ps=f.size<=K*N?[f]:Array.from({length:N},(_,i)=>{const a=Math.floor((f.size-K)*i/(N-1));return f.slice(a,a+K)});
+  const h=await crypto.subtle.digest('SHA-256',await new Blob(ps).arrayBuffer());
+  return f.size+':'+[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+const sizeOf=t=>+t.id.slice(t.id.lastIndexOf('|')+1);
+/** 同じ音声の曲を探して1つにまとめる。文字起こしや解説がある曲は消さない */
+async function same(f){
+  const id=f.name+'|'+f.size,nfc=id.normalize('NFC');let fp;
+  try{
+    fp=await print(f);
+    for(const x of tracks)if(!x.fp&&x.file&&sizeOf(x)===f.size)x.fp=await print(x.file).catch(()=>undefined);
+  }catch(e){console.warn('print',e)}
+  // 指紋がまだない前回までの曲は、名前と大きさで見分ける
+  const c=tracks.filter(x=>x.fp&&fp?x.fp===fp:x.id.normalize('NFC')===nfc),rank=x=>(x===cur||x.busy?4:0)+(x.ex?2:0)+(x.lines?1:0);
+  c.sort((a,b)=>rank(b)-rank(a));
+  const t=c[0],gone=c.slice(1).filter(x=>!rank(x));
+  if(gone.length){
+    tracks=tracks.filter(x=>!gone.includes(x));
+    for(const st of ['tracks','files'])await db(st,'readwrite',s=>{for(const x of gone)s.delete(x.id)}).catch(e=>console.warn(e));
+  }
+  return {id,fp,t,gone};
+}
+let adding=Promise.resolve();
+const addFiles=fs=>adding=adding.then(()=>addAll(fs)).catch(e=>{console.warn(e);toast('読み込めませんでした。もう一度選んでください')});
+async function addAll(fs){
   const list=[...fs].filter(f=>!f.name.startsWith('.')&&(AUDIO.test(f.name)||f.type.startsWith('audio/')));
   if(!list.length){if(fs.length)toast('音声ファイルが見つかりませんでした');return}
   await ready; // 前回の文字起こしを読み終えてから突き合わせる
-  const keep=store.get('mp.keep','0')==='1',hit=[];
+  const keep=store.get('mp.keep','0')==='1',hit=new Set();let dup=0;
   for(const f of list){
-    const id=f.name+'|'+f.size;let t=tracks.find(x=>x.id===id);
-    if(!t)tracks.push(t={id,name:f.name.replace(/\.[^.]+$/,''),added:Date.now()});
-    t.file=f;hit.push(t);
+    const m=await same(f);let t=m.t;
+    // 名前と大きさが同じでも中身が違う曲は、別の曲として入れる
+    if(!t)tracks.push(t={id:tracks.some(x=>x.id===m.id)?`${f.name}|${m.fp.slice(-8)}|${f.size}`:m.id,name:f.name.replace(/\.[^.]+$/,''),added:Date.now()});
+    if(m.fp)t.fp=m.fp;
+    for(const x of m.gone)hit.delete(x);
+    dup+=m.gone.length+(hit.has(t)?1:0);
+    t.file=f;hit.add(t);
   }
   sortT();drawList();
   let full=false;
@@ -225,7 +255,7 @@ async function addFiles(fs){
     if(keep&&!full)try{await db('files','readwrite',s=>s.put(t.file,t.id))}catch(e){console.warn(e);full=true;toast('容量が足りず、一部の曲はアプリ内に保存できませんでした（今は再生できます）')}
   }
   drawList();if(cur)head();
-  if(!full)toast(`${hit.length}曲を読み込みました`);
+  if(!full)toast(`${hit.size}曲を読み込みました${dup?`（重複${dup}件は1つにまとめました）`:''}`);
 }
 for(const s of ['#pickF','#pickD'])$(s).onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs)};
 if('webkitdirectory' in HTMLInputElement.prototype)$('#dirL').hidden=false;
