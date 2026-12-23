@@ -146,6 +146,7 @@ dialog .btn{width:100%;margin-top:8px}
         <label class="row">精度 <select id="cModel"><option value="base">標準（初回 約95MB）</option><option value="small">高精度・遅い（初回 約270MB）</option></select></label>
         <p class="small mute" style="margin-top:6px">高精度は歌に強めですが、機種によってはメモリ不足で画面が読み直されることがあります。そのときは標準に戻してください。</p>
         <label class="row"><input type="checkbox" id="cZh"> 中国語は専用モデルを使う（おすすめ・初回 約240MB）</label>
+        <label class="row"><input type="checkbox" id="cZh2"> 中国語を2つのモデルで聞く（最も正確・初回 さらに約370MB）</label>
         <p class="small mute">中国語と広東語の聞き取りがとても正確になります。オフにすると、上の「精度」のモデルを使います。</p>
         <label class="row"><input type="checkbox" id="cAuto"> 曲を開いたら自動で文字起こしする</label>
       </div>
@@ -431,7 +432,7 @@ function drawJob(){
 }
 async function wake(on){try{if(on&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}else if(!on&&lock){const l=lock;lock=null;await l.release()}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&job)wake(true)});
-function stopJob(){if(!job)return;wk?.postMessage({type:'cancel'});const t=job.t;delete t.busy;delete t.part;job=null;wake(false);if(t===cur){drawLyr();drawJob()}}
+function stopJob(){if(!job)return;wk?.postMessage({type:'cancel'});const t=job.t;delete t.busy;if(job.two){t.lines=t.part;store.del('mp.zh2try')}delete t.part;job=null;wake(false);if(t===cur){drawLyr();drawJob()}}
 function failJob(m){if(!job)return;const t=job.t;stopJob();t.fail=m;if(t===cur)drawJob()}
 /** 自動の文字起こし。ほかの曲の途中なら割り込まず、終わってから始める（done で呼び直す） */
 function autoTr(t){if(t&&!job&&t.file&&!t.lines&&!t.busy&&store.get('mp.ready','0')==='1'&&store.get('mp.auto','1')==='1')transcribe(t,store.get('mp.lang','auto'))}
@@ -458,17 +459,43 @@ function useZh(l){
   if(store.get('mp.zhReady','0')==='1'||confirm('中国語を正確に聞き取る専用の部品（約240MB・初回のみ）を読み込みます。Wi-Fi がおすすめです。\n\n「キャンセル」を押すと、今までのモデルで文字起こしします。'))return true;
   store.set('mp.zh','0');$('#cZh').checked=false;return false;
 }
+/** 2つ目のモデルも使うか（中国語だけ。広東語は1つ目だけ） */
+function useZh2(l){
+  if(l!=='zh'||store.get('mp.zh2','1')!=='1')return false;
+  if(store.get('mp.zh2Ready','0')==='1'||confirm('さらに正確に聞き取る2つ目の部品（約370MB・初回のみ）も使いますか？ Wi-Fi がおすすめです。\n\n歌の聞き間違いが大きく減ります。「キャンセル」を押すと、1つ目の部品だけで文字起こしします。'))return true;
+  store.set('mp.zh2','0');$('#cZh2').checked=false;return false;
+}
 /** 言語に合うモデルを起動する。メモリを空けるため、もう片方は止める */
 function begin(id,pcm,lang,name){
   const zh=useZh(lang),file=zh?'zh-worker.js':'transcribe-worker.js',t=job.t;
+  startWk(file);
+  t.busy={text:'文字起こしの準備中…'};if(t===cur)drawJob();
+  wk.postMessage({type:'run',id,pcm,lang,name,zh:lang==='auto'&&store.get('mp.zh','1')==='1',two:zh&&useZh2(lang),trad:trad()},[pcm.buffer]);
+}
+function startWk(file){
   if(wk&&wk.file!==file){wk.terminate();wk=null}
   if(!wk){
     const w=wk=new Worker(file,{type:'module'});w.file=file;
-    w.onerror=e=>{console.warn(e.message);if(wk!==w)return;wk=null;failJob('文字起こしを起動できませんでした。電波を確認して、もう一度試してください')};
+    w.onerror=e=>{console.warn(e.message);if(wk!==w)return;wk=null;if(job?.two){onWk({data:{type:'error',id:job.id,message:e.message}});return}failJob('文字起こしを起動できませんでした。電波を確認して、もう一度試してください')};
     w.onmessage=e=>{if(wk===w)onWk(e)};
   }
-  t.busy={text:'文字起こしの準備中…'};if(t===cur)drawJob();
-  wk.postMessage({type:'run',id,pcm,lang,name,zh:lang==='auto'&&store.get('mp.zh','1')==='1',trad:trad()},[pcm.buffer]);
+}
+const SECOND='もう1つのモデルで聞き直しています…';
+/** 1つ目が終わったら、メモリを空けてから2つ目で聞き直し、行を差しかえていく */
+function second(m){
+  const t=job.t;
+  if(!t.part.length){finish(t);return}
+  job.two=true;
+  // メモリ不足でページごと落ちても1つ目の結果が残るようにし、続けて落ちたら次から2つ目を使わない（起動の処理を参照）
+  save({...t,lines:t.part});store.set('mp.zh2try',+store.get('mp.zh2try','0')+1);
+  startWk('zh2-worker.js');t.busy={text:SECOND,p:0};if(t===cur)drawJob();
+  wk.postMessage({type:'run',id:m.id,pcm:m.pcm,wins:m.wins,trad:trad()},[m.pcm.buffer]);
+}
+function finish(t){
+  if(job.two){store.del('mp.zh2try');store.set('mp.zh2Ready','1')}
+  t.lines=t.part;delete t.part;delete t.busy;job=null;wake(false);save(t);
+  if(t===cur){const y=$('#lyr').scrollTop;drawLyr();$('#lyr').scrollTop=y;tick();drawExp();drawJob()}if(view==='lib')drawList();
+  autoTr(cur);
 }
 function onWk({data:m}){
   if(!job)return;const t=job.t;
@@ -485,11 +512,13 @@ function onWk({data:m}){
       if(t===cur){if(!n)drawLyr();else $('#lyr').insertAdjacentHTML('beforeend',m.lines.map((l,i)=>lnHTML(l,n+i)).join(''));tick(!n)}
     }
   }
-  if(m.type==='done'){
-    t.lines=t.part;delete t.part;delete t.busy;job=null;wake(false);save(t);
-    if(t===cur){const y=$('#lyr').scrollTop;drawLyr();$('#lyr').scrollTop=y;tick();drawExp()}if(view==='lib')drawList();
-    autoTr(cur);
+  if(m.type==='second'){second(m);return}
+  if(m.type==='redo'){
+    t.part=[...t.part.filter(l=>l.s<m.from),...m.lines,...t.part.filter(l=>l.s>=m.to)];t.busy={text:SECOND,p:m.done};
+    if(t===cur){if(loop&&!t.part.includes(loop))loop=t.part.find(l=>l.e>loop.s&&l.s<loop.e)||null;const y=$('#lyr').scrollTop;drawLyr();$('#lyr').scrollTop=y;tick()}
   }
+  if(m.type==='done'){finish(t);return}
+  if(m.type==='error'&&job.two){console.warn(m.message);stopJob();save(t);if(t===cur)drawExp();toast('2つ目の部品を使えなかったので、1つ目の結果を残しました');autoTr(cur);return}
   if(m.type==='error'){console.warn(m.message);failJob(/fetch|network|load/i.test(m.message)?'部品を読み込めませんでした。電波のよい場所で、もう一度試してください':'文字起こしに失敗しました。設定で精度を「標準」にするか、中国語の専用モデルをオフにして試してください');return}
   if(t===cur)drawJob();
 }
@@ -630,7 +659,7 @@ $('#exp').addEventListener('click',e=>{
 
 /* ===================== 設定 ===================== */
 const bind=(s,k,d)=>{const e=$(s);if(e.type==='checkbox'){e.checked=store.get(k,d)==='1';e.onchange=()=>store.set(k,e.checked?'1':'0')}else{e.value=store.get(k,d);e.onchange=()=>store.set(k,e.value)}};
-bind('#cAuto','mp.auto','1');bind('#cZh','mp.zh','1');bind('#model','kt.model','claude-opus-5-5');
+bind('#cAuto','mp.auto','1');bind('#cZh','mp.zh','1');bind('#cZh2','mp.zh2','1');$('#cZh2').addEventListener('change',()=>store.del('mp.zh2try'));bind('#model','kt.model','claude-opus-5-5');
 $('#cModel').value=store.get('mp.model','base');$('#cModel').onchange=()=>{store.set('mp.model',$('#cModel').value);store.set('mp.ready','0')};
 $('#cKeep').checked=store.get('mp.keep','0')==='1';
 $('#cKeep').onchange=async()=>{
@@ -653,6 +682,8 @@ $('#keyDel').onclick=()=>{store.del('kt.key');$('#key').value='';keyMsg('キー�
 
 /* ===================== 起動 ===================== */
 showRep();showO();setPane('lyr');
+// 2つ目のモデルの途中で2回続けて落ちていたら、メモリが足りない端末とみなす
+if(+store.get('mp.zh2try','0')>=2){store.set('mp.zh2','0');store.del('mp.zh2try');$('#cZh2').checked=false;toast('メモリが足りないようなので、2つ目のモデルをオフにしました')}
 ready=(async()=>{
   try{
     const old=await db('tracks','readonly',s=>s.getAll());

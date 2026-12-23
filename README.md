@@ -23,6 +23,8 @@ iPhone の「ファイル」アプリにある音声を再生しながら、文�
 - 中国語・広東語は `player/zh-worker.js` が SenseVoice で文字起こしする。歌に強くするため、元の速さ・0.88倍・1.12倍の3通りで聞いて文字ごとに多数決を取る
 - `vendor/sensevoice/` は FunAudioLLM / Alibaba Group の SenseVoiceSmall（FunASR Model License、同梱の `MODEL_LICENSE`）。k2-fsa/sherpa-onnx が配布する int8 ONNX 版（2024-07-17）の重みを3つに分割し、語彙と正規化の値を `meta.json` に移したもの
 - `vendor/sensevoice/ort.wasm.min.mjs` は onnxruntime-web 1.31.1（MIT）、`opencc.js` は opencc-js 1.4.2（MIT/Apache-2.0）
+- 中国語は続けて `player/zh2-worker.js` が別系統のモデル（Zipformer CTC）で聞き直し、2つの結果を文字ごとの確信度で合わせる。このときは速さを変えた3通りは使わない。手元の1443字で誤りは 16.3% から 6.6% に減った。メモリを抑えるため2つのモデルは順番に動かす。共通の処理は `player/zh-common.js`
+- `vendor/zipformer/` は k2-fsa/sherpa-onnx が配布する `sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03` の重みを4つに分割し、語彙をバイト列の `tokens.json` にしたもの。学習元の icefall は Apache-2.0（同梱の `LICENSE`）。配布物の中に重み自体のライセンスの記載はない
 - `vendor/` や画面のファイル構成を変えたら `player/sw.js` の `NAME` の番号を上げる
 
 ## 株でクロード（`trade/`）
