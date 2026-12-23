@@ -66,6 +66,7 @@ select{width:auto;max-width:100%}
 .tool{display:flex;gap:6px;padding:8px 12px 0;overflow-x:auto;flex:none}
 .chip{min-height:36px;border-radius:99px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:14px;white-space:nowrap;flex:none}
 .dq{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.dq b{font-size:18px}.dq .chip{min-width:44px;min-height:44px;padding:0 10px;font-size:18px}#dq{flex-wrap:wrap;gap:8px 16px}
+label.row:has(>input[type=checkbox]){flex-wrap:nowrap}label.row>input[type=checkbox]{flex:none}
 .chip[aria-pressed=true]{background:var(--soft);border-color:var(--red);color:var(--redk);font-weight:700}
 #lyr{position:relative}
 .ln{display:flex;align-items:flex-start;gap:4px;border-radius:14px;padding:8px 4px 8px 12px;transition:background .2s}
@@ -145,13 +146,13 @@ dialog .btn{width:100%;margin-top:8px}
         <p class="small mute">この端末の中で処理します。音声が外へ送られることはありません。</p>
         <label class="row">精度 <select id="cModel"><option value="base">標準（初回 約95MB）</option><option value="small">高精度・遅い（初回 約270MB）</option></select></label>
         <p class="small mute" style="margin-top:6px">高精度は歌に強めですが、機種によってはメモリ不足で画面が読み直されることがあります。そのときは標準に戻してください。</p>
-        <label class="row"><input type="checkbox" id="cZh"> 中国語は専用モデルを使う（おすすめ・初回 約240MB）</label>
-        <label class="row"><input type="checkbox" id="cZh2"> 中国語を2つのモデルで聞く（最も正確・初回 さらに約370MB）</label>
+        <label class="row"><input type="checkbox" id="cZh"><span>中国語は専用モデルを使う（おすすめ・初回 約240MB）</span></label>
+        <label class="row"><input type="checkbox" id="cZh2"><span>中国語を2つのモデルで聞く（最も正確・初回 さらに約370MB）</span></label>
         <p class="small mute">中国語と広東語の聞き取りがとても正確になります。オフにすると、上の「精度」のモデルを使います。</p>
-        <label class="row"><input type="checkbox" id="cAuto"> 曲を開いたら自動で文字起こしする</label>
+        <label class="row"><input type="checkbox" id="cAuto"><span>曲を開いたら自動で文字起こしする</span></label>
       </div>
       <div class="card"><h2>曲の保存</h2>
-        <label class="row"><input type="checkbox" id="cKeep"> 選んだ曲をアプリの中にも保存する</label>
+        <label class="row"><input type="checkbox" id="cKeep"><span>選んだ曲をアプリの中にも保存する</span></label>
         <p class="small mute">オフ：フォルダの曲をそのまま再生します。アプリを開き直したら、同じ曲やフォルダを選び直してください（文字起こしと解説は残ります）。<br>オン：選び直しが不要になりますが、曲の大きさのぶん容量を使います。</p>
       </div>
       <div class="card"><h2>解説に使う Claude の API キー</h2>
