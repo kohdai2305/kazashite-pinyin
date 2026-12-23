@@ -25,7 +25,10 @@ iPhone の「ファイル」アプリにある音声を再生しながら、文�
 - `vendor/sensevoice/ort.wasm.min.mjs` は onnxruntime-web 1.31.1（MIT）、`opencc.js` は opencc-js 1.4.2（MIT/Apache-2.0）
 - 中国語は続けて `player/zh2-worker.js` が別系統のモデル（Zipformer CTC）で聞き直し、2つの結果を文字ごとの確信度で合わせる。このときは速さを変えた3通りは使わない。手元の1443字で誤りは 16.3% から 6.6% に減った。メモリを抑えるため2つのモデルは順番に動かす。共通の処理は `player/zh-common.js`
 - `vendor/zipformer/` は k2-fsa/sherpa-onnx が配布する `sherpa-onnx-zipformer-ctc-zh-int8-2025-07-03` の重みを4つに分割し、語彙をバイト列の `tokens.json` にしたもの。学習元の icefall は Apache-2.0（同梱の `LICENSE`）。配布物の中に重み自体のライセンスの記載はない
-- `vendor/` や画面のファイル構成を変えたら `player/sw.js` の `NAME` の番号を上げる
+- 字体（簡体・繁体）は表示するときに opencc-js で切り替える。保存した文は変えない。設定 `kz.lang` はクロード翻訳と共通
+- 中国語の行の語を押すと、端末内の辞書 `vendor/dict/zh-ja-1.txt` で意味を出す。語の区切りは単語の頻度から決める。API キーがあるときは、その文での意味を Claude に聞ける（曲名・アーティスト名と前後3行を送る）
+- `vendor/dict/` は CC-CEDICT・JMdict・日本語 WordNet・Chinese Open WordNet・jieba の頻度から `build.py` で作った中日辞書（CC BY-SA 4.0、同梱の `LICENSE`）。よく出る約3500語の日本語訳は `hand.txt` に手書きし、ほかは英語の意味が一致する日本語を自動で選ぶ。確度が低い語は英語だけを出す。中身を変えたらファイル名の番号を上げる
+- 既にある `vendor/` のファイルの中身を変えたら `player/sw.js` の `NAME` の番号を上げる（端末に保存したモデルも読み直しになるので、できればファイル名のほうを変える）
 
 ## 株でクロード（`trade/`）
 

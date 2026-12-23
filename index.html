@@ -578,7 +578,7 @@ function drawRes(){
   const sz=$('#sayZh');if(sz)sz.onclick=()=>speak(zt);
   const aa=$('#addAll');if(aa)aa.onclick=()=>{let n=0;(r.words||[]).forEach(w=>{if(addWord(w))n++});toast(n?`${n}語を単語帳に入れました`:'もう全部入っています');drawRes()};
 }
-const regionHTML=w=>`<div class="rg"><div><b>台湾</b>${esc(w.tw)}</div><div><b>大陸</b>${esc(w.cn)}</div></div>${w.diff?`<div class="diff">${esc(w.diff)}</div>`:''}`;
+const regionHTML=w=>!w.tw&&!w.cn?'':`<div class="rg"><div><b>台湾</b>${esc(w.tw)}</div><div><b>大陸</b>${esc(w.cn)}</div></div>${w.diff?`<div class="diff">${esc(w.diff)}</div>`:''}`;
 function wordCard(w,i){
   const have=hasWord(w.w);
   return `<div class="wc"><div class="wh"><span class="w"><ruby>${esc(w.w)}<rt>${esc(w.py)}</rt></ruby></span>${w.pos?`<span class="pos">${esc(w.pos)}</span>`:''}<span class="sp"></span>
